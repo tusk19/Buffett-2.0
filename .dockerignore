@@ -1,0 +1,11 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/dist
+**/*.pdf
+!frontend/public/demo/demo-*.pdf
+**/*.sqlite
+**/.env
+.git
+docs
