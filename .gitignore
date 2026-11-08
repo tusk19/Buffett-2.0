@@ -1,0 +1,43 @@
+# Секреты и локальные настройки
+.env
+.env.*
+!.env.example
+
+# Личные финансовые документы
+*.pdf
+!frontend/public/demo/demo-*.pdf
+backend/uploaded_statements/
+uploaded_statements/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+venv/
+.env
+
+# Database and uploaded statements
+*.db
+*.sqlite
+*.sqlite3
+backend/uploaded_statements/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Editors and system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
