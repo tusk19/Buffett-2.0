@@ -56,3 +56,65 @@ def store_statement(
         )
 
 
+def store_transactions(
+    statement_id: UUID,
+    parsed_transactions: list[dict[str, Any]],
+    session_id: str = "local",
+) -> None:
+    with _connect() as connection:
+        for item in parsed_transactions:
+            connection.execute(
+                """INSERT INTO transactions
+                (id, statement_id, session_id, transaction_date, amount, balance, category, description)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    str(uuid4()),
+                    str(statement_id),
+                    session_id,
+                    item["transaction_date"].isoformat(),
+                    float(item["amount"]),
+                    item.get("balance"),
+                    item.get("category"),
+                    item.get("description"),
+                ),
+            )
+
+
+def _transaction_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    result = dict(row)
+    result["transaction_date"] = datetime.fromisoformat(result["transaction_date"])
+    return result
+
+
+def get_all_statements(session_id: str = "local") -> list[dict[str, Any]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT id, filename, uploaded_at, status FROM statements WHERE session_id = ? ORDER BY uploaded_at DESC",
+            (session_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_transactions_for_statement(statement_id: UUID, session_id: str = "local") -> list[dict[str, Any]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT * FROM transactions WHERE statement_id = ? AND session_id = ? ORDER BY transaction_date DESC",
+            (str(statement_id), session_id),
+        ).fetchall()
+    return [_transaction_from_row(row) for row in rows]
+
+
+def get_all_transactions(session_id: str = "local") -> list[dict[str, Any]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT * FROM transactions WHERE session_id = ? ORDER BY transaction_date DESC",
+            (session_id,),
+        ).fetchall()
+    return [_transaction_from_row(row) for row in rows]
+
+
+def clear_session(session_id: str) -> int:
+    with _connect() as connection:
+        connection.execute("DELETE FROM transactions WHERE session_id = ?", (session_id,))
+        cursor = connection.execute("DELETE FROM statements WHERE session_id = ?", (session_id,))
+        return cursor.rowcount
