@@ -14,3 +14,32 @@ BANK_CATEGORY_ALIASES = {
     "перевод сбп": "Переводы",
     "местный транспорт": "Транспорт",
     "такси": "Транспорт",
+}
+
+CATEGORY_KEYWORDS = {
+    "Зарплата": ("зарплат", "заработн", "аванс по зп"),
+    "Маркетплейсы": ("ozon", "wildberries", "aliexpress", "яндекс маркет", "мегамаркет"),
+    "Супермаркеты": ("auchan", "ашан", "пятерочка", "пятёрочка", "магнит", "перекресток", "перекрёсток", "дикси", "лента", "вкусвилл", "самокат"),
+    "Кафе и рестораны": ("kfc", "burger", "starbucks", "кафе", "ресторан", "шоколадница", "вкусно и точка", "додо", "кофейн", "cofix", "кофе"),
+    "Транспорт": ("яндекс go", "такси", "метро", "аэрофлот", "ржд", "заправка", "азс", "тройка"),
+    "Связь и интернет": ("мтс", "билайн", "мегафон", "теле2", "ростелеком"),
+    "ЖКХ": ("жкх", "мосэнерго", "мосэнергосбыт", "квартплата", "коммунальн"),
+    "Здоровье": ("аптека", "pharmacy", "клиника", "стоматолог"),
+    "Образование": ("курс", "школа", "учебн", "skyeng", "stepik"),
+    "Развлечения": ("кино", "steam", "netflix", "spotify", "okko", "кинопоиск", "яндекс плюс", "ivi", "подписк"),
+    "Переводы": ("перевод", "сбп"),
+}
+
+
+def categorize(category: str | None, description: str | None) -> str:
+    current = " ".join((category or "").split())
+    if current.casefold() in BANK_CATEGORY_ALIASES:
+        return BANK_CATEGORY_ALIASES[current.casefold()]
+    if current.casefold() not in GENERIC_CATEGORIES:
+        return current
+
+    text = (description or "").casefold()
+    for name, keywords in CATEGORY_KEYWORDS.items():
+        if any(keyword in text for keyword in keywords):
+            return name
+    return "Прочие операции"
