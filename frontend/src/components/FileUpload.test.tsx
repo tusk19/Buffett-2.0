@@ -1,0 +1,54 @@
+import { expect, test, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { FileUpload } from './FileUpload'
+
+
+test('file upload rejects a non-PDF with a visible Russian error', () => {
+  const onUpload = vi.fn()
+  render(<FileUpload onUpload={onUpload} uploading={false} />)
+
+  const input = screen.getByLabelText('Выберите PDF-файл')
+  fireEvent.change(input, {
+    target: { files: [new File(['text'], 'notes.txt', { type: 'text/plain' })] },
+  })
+
+  expect(onUpload).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('PDF')
+})
+
+
+test('file upload ignores a repeated drop while uploading', () => {
+  const onUpload = vi.fn()
+  render(<FileUpload onUpload={onUpload} uploading />)
+  const dropZone = screen.getByRole('status').parentElement!
+  const file = new File(['%PDF'], 'second.pdf', { type: 'application/pdf' })
+
+  fireEvent.drop(dropZone, { dataTransfer: { files: [file] } })
+
+  expect(onUpload).not.toHaveBeenCalled()
+})
+
+
+test('demo statement is fetched and uploaded like a real file', async () => {
+  const onUpload = vi.fn()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Blob(['%PDF-demo']), { status: 200 })))
+  render(<FileUpload onUpload={onUpload} uploading={false} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'ВТБ' }))
+
+  await vi.waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1))
+  expect(onUpload.mock.calls[0][0].name).toBe('demo-vtb.pdf')
+  expect(vi.mocked(fetch)).toHaveBeenCalledWith('/demo/demo-vtb.pdf')
+  vi.unstubAllGlobals()
+})
+
+
+test('file upload accepts one valid PDF', () => {
+  const onUpload = vi.fn()
+  render(<FileUpload onUpload={onUpload} uploading={false} />)
+  const file = new File(['%PDF'], 'statement.pdf', { type: 'application/pdf' })
+
+  fireEvent.change(screen.getByLabelText('Выберите PDF-файл'), { target: { files: [file] } })
+
+  expect(onUpload).toHaveBeenCalledWith(file)
+})
