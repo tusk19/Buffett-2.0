@@ -1,0 +1,664 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Р‘Р°С„С„РµС‚ вЂ” РґРёР·Р°Р№РЅ v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fbfbf9;
+    --ink: #141414;
+    --muted: #6e6e69;
+    --faint: #a3a39d;
+    --rule: #dededa;
+    --rule-strong: #141414;
+    --accent: #1d3fcf;
+    --accent-soft: #e7ebfb;
+    --minus: #b8321a;
+    --sans: "Golos Text", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 var(--sans);
+  }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    height: 56px; border-bottom: 1px solid var(--rule);
+  }
+  .wordmark { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
+  .wordmark span { color: var(--muted); font-weight: 400; }
+  .topbar-actions { display: flex; align-items: center; gap: 20px; font-size: 14px; }
+  .link-button {
+    background: none; border: 0; padding: 0;
+    text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px;
+  }
+  .link-button:hover { text-decoration-color: currentColor; }
+  .link-button.danger { color: var(--minus); }
+  .file-chip { color: var(--muted); }
+
+  .statement-head { padding: 48px 0 32px; border-bottom: 1px solid var(--rule-strong); }
+  .statement-meta { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .statement-meta b { color: var(--ink); font-weight: 500; }
+  .balance-label { font-size: 15px; margin: 0 0 4px; }
+  .balance {
+    font-family: var(--mono); font-weight: 500;
+    font-size: clamp(44px, 8vw, 84px); line-height: 1; letter-spacing: -0.04em; margin: 0;
+  }
+  .balance .kop { color: var(--faint); }
+
+  .ledger {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border-bottom: 1px solid var(--rule);
+  }
+  .ledger > div { padding: 20px 24px 22px 0; }
+  .ledger > div + div { padding-left: 24px; border-left: 1px solid var(--rule); }
+  .ledger-label { font-size: 13px; color: var(--muted); }
+  .ledger-value { font-size: 26px; margin-top: 2px; }
+  .ledger-note { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .rate-track { position: relative; height: 6px; background: var(--rule); margin-top: 12px; max-width: 220px; }
+  .rate-fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
+  .rate-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--accent); }
+
+  section { padding: 56px 0 0; }
+  .section-title {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    margin: 0 0 20px;
+  }
+  .section-title h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  .section-title p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .split { display: flex; height: 36px; gap: 2px; margin-bottom: 8px; }
+  .split div { min-width: 3px; }
+  .categories { width: 100%; border-collapse: collapse; }
+  .categories td { padding: 11px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  .categories .swatch { width: 22px; }
+  .categories .swatch i { display: block; width: 10px; height: 10px; }
+  .categories .amount { text-align: right; width: 140px; }
+  .categories .share { text-align: right; width: 72px; color: var(--muted); }
+  .categories tr.top td { font-weight: 600; }
+
+  .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+  .calendar .dow { font-size: 12px; color: var(--muted); padding: 0 0 6px 8px; }
+  .day {
+    position: relative; min-height: 76px; padding: 8px;
+    background: #fff; border: 1px solid var(--rule);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .day.empty { background: transparent; border-color: transparent; }
+  .day .date { font-size: 12px; color: var(--muted); }
+  .day .spent { font-size: 13px; text-align: right; }
+  .day .income { font-size: 12px; color: var(--accent); font-weight: 500; }
+  .day.dark .date, .day.dark .spent { color: #fff; }
+  .day.dark .income { color: #c9d3ff; }
+  .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .legend-income { margin-left: 12px; color: var(--accent); white-space: nowrap; }
+  .legend .scale { display: flex; }
+  .legend .scale i { width: 22px; height: 10px; }
+
+  .tips { border-top: 1px solid var(--rule-strong); }
+  .tip {
+    display: grid; grid-template-columns: 220px 1fr; gap: 32px;
+    padding: 24px 0; border-bottom: 1px solid var(--rule);
+  }
+  .tip-figure { font-family: var(--mono); font-size: 28px; line-height: 1.1; letter-spacing: -0.03em; }
+  .tip-figure small { display: block; font-size: 13px; color: var(--muted); letter-spacing: 0; margin-top: 6px; font-family: var(--sans); }
+  .tip h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .tip p { margin: 0; max-width: 62ch; }
+  .tip .calc {
+    margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--accent);
+    font-family: var(--mono); font-size: 13px; color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .tip .calc div + div { color: var(--ink); }
+
+  .macro {
+    display: flex; flex-wrap: wrap; gap: 8px 32px;
+    padding: 16px 0; font-size: 14px; color: var(--muted);
+  }
+  .macro b { color: var(--ink); font-weight: 500; font-family: var(--mono); }
+
+  .ops-tools { display: flex; gap: 12px; margin-bottom: 16px; }
+  .ops-tools input, .ops-tools select {
+    font: inherit; font-size: 14px; height: 38px; padding: 0 12px;
+    border: 1px solid var(--rule); background: #fff; color: var(--ink); border-radius: 0;
+  }
+  .ops-tools input { flex: 1; min-width: 0; }
+  .ops-tools input:focus, .ops-tools select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .ops-day {
+    display: flex; justify-content: space-between;
+    padding: 18px 0 8px; border-bottom: 1px solid var(--rule-strong);
+    font-size: 13px; font-weight: 600;
+  }
+  .ops-day span:last-child { font-family: var(--mono); font-weight: 400; color: var(--muted); }
+  .op {
+    display: grid; grid-template-columns: 56px 1fr 180px 130px; gap: 16px; align-items: baseline;
+    padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 14px;
+  }
+  .op .time { color: var(--muted); font-size: 13px; }
+  .op .cat { color: var(--muted); }
+  .op .sum { text-align: right; }
+  .op .sum.plus { color: var(--accent); }
+
+  .footer {
+    margin-top: 72px; padding: 24px 0 40px; border-top: 1px solid var(--rule);
+    color: var(--muted); font-size: 13px;
+    display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  }
+
+  .upload { padding: 72px 0 24px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: end; }
+  .upload h1 {
+    font-size: clamp(34px, 5.4vw, 56px); line-height: 1.02; letter-spacing: -0.035em;
+    font-weight: 600; margin: 0 0 20px;
+  }
+  .upload-lead { margin: 0; color: var(--muted); max-width: 44ch; font-size: 16px; }
+  .drop {
+    border: 1px solid var(--ink); background: #fff; padding: 28px;
+  }
+  .drop-title { font-weight: 600; margin: 0 0 4px; }
+  .drop-note { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  .button {
+    display: inline-flex; align-items: center; height: 44px; padding: 0 20px;
+    background: var(--ink); color: #fff; border: 0; font-weight: 500;
+  }
+  .button:hover { background: var(--accent); }
+  .button:focus-visible, .link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .examples { margin-top: 18px; font-size: 14px; color: var(--muted); }
+  .examples .link-button { color: var(--ink); margin-left: 10px; }
+  .facts { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--rule-strong); }
+  .facts li { padding: 16px 24px 0 0; font-size: 14px; color: var(--muted); }
+  .facts li b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+
+  .demo-switch {
+    position: fixed; right: 16px; bottom: 16px; z-index: 5;
+    display: flex; background: var(--ink); color: #fff; font-size: 13px;
+  }
+  .demo-switch button { background: none; border: 0; color: #9a9a9a; padding: 8px 12px; }
+  .demo-switch button[aria-pressed="true"] { color: #fff; }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 760px) {
+    .page { padding: 0 16px; }
+    .topbar .file-chip, .wordmark span { display: none; }
+    .topbar-actions { gap: 14px; white-space: nowrap; }
+    .section-title { flex-direction: column; gap: 2px; }
+    .macro { flex-direction: column; gap: 4px; }
+    .statement-head { padding-top: 32px; }
+    .ledger { grid-template-columns: 1fr 1fr; }
+    .ledger > div:nth-child(3) { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); }
+    .ledger-value { font-size: 20px; }
+    .categories .amount { width: auto; }
+    .day { min-height: 54px; padding: 5px; }
+    .day .spent { font-size: 10px; }
+    .day .income { font-size: 10px; }
+    .tip { grid-template-columns: 1fr; gap: 10px; }
+    .op { grid-template-columns: 1fr auto; gap: 2px 12px; }
+    .op .time { display: none; }
+    .op .cat { grid-row: 2; font-size: 13px; }
+    .op .sum { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+    .upload { grid-template-columns: 1fr; gap: 32px; padding-top: 40px; }
+    .facts { grid-template-columns: 1fr; }
+    .facts li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  }
+</style>
+</head>
+<body>
+
+<header class="page topbar">
+  <div class="wordmark">Р‘Р°С„С„РµС‚ <span>/ СЂР°Р·Р±РѕСЂ РІС‹РїРёСЃРєРё</span></div>
+  <div class="topbar-actions" id="topbar-actions">
+    <span class="file-chip">demo-vtb.pdf</span>
+    <button class="link-button" type="button">Р”СЂСѓРіР°СЏ РІС‹РїРёСЃРєР°</button>
+    <button class="link-button danger" type="button">РЈРґР°Р»РёС‚СЊ РґР°РЅРЅС‹Рµ</button>
+  </div>
+</header>
+
+<main class="page" id="empty-view" hidden>
+  <div class="upload">
+    <div>
+      <h1>РљСѓРґР° СѓС€Р»Рё РґРµРЅСЊРіРё Р·Р° РјРµСЃСЏС†</h1>
+      <p class="upload-lead">Р—Р°РіСЂСѓР·РёС‚Рµ PDF-РІС‹РїРёСЃРєСѓ РёР· Р±Р°РЅРєР°. РџРѕРєР°Р¶РµРј РґРѕС…РѕРґС‹, СЂР°СЃС…РѕРґС‹ РїРѕ РєР°С‚РµРіРѕСЂРёСЏРј Рё С‡С‚Рѕ РјРѕР¶РЅРѕ РїРѕРїСЂР°РІРёС‚СЊ вЂ” СЃ СЂР°СЃС‡С‘С‚РѕРј, РєРѕС‚РѕСЂС‹Р№ РјРѕР¶РЅРѕ РїСЂРѕРІРµСЂРёС‚СЊ РЅР° РєР°Р»СЊРєСѓР»СЏС‚РѕСЂРµ.</p>
+    </div>
+    <div class="drop">
+      <p class="drop-title">РџРµСЂРµС‚Р°С‰РёС‚Рµ РІС‹РїРёСЃРєСѓ СЃСЋРґР°</p>
+      <p class="drop-note">PDF РґРѕ 10 РњР‘: РЎР±РµСЂР±Р°РЅРє, Рў-Р‘Р°РЅРє РёР»Рё Р’РўР‘</p>
+      <button class="button" type="button">Р’С‹Р±СЂР°С‚СЊ С„Р°Р№Р»</button>
+      <div class="examples">РќРµС‚ РІС‹РїРёСЃРєРё вЂ” РѕС‚РєСЂРѕР№С‚Рµ РїСЂРёРјРµСЂ:<button class="link-button" type="button">РЎР±РµСЂ</button><button class="link-button" type="button">Рў-Р‘Р°РЅРє</button><button class="link-button" type="button">Р’РўР‘</button></div>
+    </div>
+  </div>
+  <ul class="facts">
+    <li><b>Р¤Р°Р№Р» РЅРµ С…СЂР°РЅРёС‚СЃСЏ</b>PDF С‡РёС‚Р°РµС‚СЃСЏ РІ РїР°РјСЏС‚Рё Рё СЃСЂР°Р·Сѓ СѓРґР°Р»СЏРµС‚СЃСЏ, РѕСЃС‚Р°СЋС‚СЃСЏ С‚РѕР»СЊРєРѕ РѕРїРµСЂР°С†РёРё.</li>
+    <li><b>Р‘РµР· РЅРµР№СЂРѕСЃРµС‚РµР№</b>РЎРѕРІРµС‚С‹ СЃС‡РёС‚Р°СЋС‚СЃСЏ РїРѕ С„РѕСЂРјСѓР»Р°Рј, РєР°Р¶РґСѓСЋ РІРёРґРЅРѕ РїРѕРґ СЃРѕРІРµС‚РѕРј.</li>
+    <li><b>РЎС‚Р°РІРєРё Р¦Р‘</b>РљР»СЋС‡РµРІР°СЏ СЃС‚Р°РІРєР° Рё РёРЅС„Р»СЏС†РёСЏ Р±РµСЂСѓС‚СЃСЏ СЃ cbr.ru РІ РґРµРЅСЊ РїСЂРѕСЃРјРѕС‚СЂР°.</li>
+  </ul>
+</main>
+
+<main class="page" id="data-view">
+  <div class="statement-head">
+    <p class="statement-meta"><b>Р’РўР‘</b> В· 2вЂ“30 РѕРєС‚СЏР±СЂСЏ 2026 В· <span id="ops-count"></span> РѕРїРµСЂР°С†РёРё</p>
+    <p class="balance-label">РћСЃС‚Р°Р»РѕСЃСЊ РїРѕСЃР»Рµ РІСЃРµС… С‚СЂР°С‚</p>
+    <p class="balance" id="balance"></p>
+  </div>
+
+  <div class="ledger">
+    <div>
+      <div class="ledger-label">РџСЂРёС€Р»Рѕ</div>
+      <div class="ledger-value num" id="income"></div>
+      <div class="ledger-note">2 Р·Р°С‡РёСЃР»РµРЅРёСЏ Р·Р°СЂРїР»Р°С‚С‹</div>
+    </div>
+    <div>
+      <div class="ledger-label">РџРѕС‚СЂР°С‡РµРЅРѕ</div>
+      <div class="ledger-value num" id="expense"></div>
+      <div class="ledger-note" id="per-day"></div>
+    </div>
+    <div>
+      <div class="ledger-label">РћС‚Р»РѕР¶РµРЅРѕ РѕС‚ РґРѕС…РѕРґР°</div>
+      <div class="ledger-value num" id="rate"></div>
+      <div class="rate-track" title="РЎРёРЅСЏСЏ РѕС‚РјРµС‚РєР° вЂ” РѕСЂРёРµРЅС‚РёСЂ 20%">
+        <div class="rate-fill" id="rate-fill"></div>
+        <div class="rate-mark" style="left: 20%"></div>
+      </div>
+      <div class="ledger-note">СЃРёРЅСЏСЏ РѕС‚РјРµС‚РєР° вЂ” РѕСЂРёРµРЅС‚РёСЂ 20%</div>
+    </div>
+  </div>
+
+  <section>
+    <div class="section-title">
+      <h2>РќР° С‡С‚Рѕ</h2>
+      <p>РґРѕР»СЏ РѕС‚ РІСЃРµС… СЂР°СЃС…РѕРґРѕРІ</p>
+    </div>
+    <div class="split" id="split"></div>
+    <table class="categories"><tbody id="categories"></tbody></table>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2>РљРѕРіРґР°</h2>
+      <p>РѕРєС‚СЏР±СЂСЊ 2026, С‡РµРј С‚РµРјРЅРµРµ РґРµРЅСЊ вЂ” С‚РµРј Р±РѕР»СЊС€Рµ РїРѕС‚СЂР°С‡РµРЅРѕ</p>
+    </div>
+    <div class="calendar" id="calendar"></div>
+    <div class="legend">
+      <span>РјРµРЅСЊС€Рµ</span>
+      <span class="scale" id="legend-scale"></span>
+      <span>Р±РѕР»СЊС€Рµ</span>
+      <span class="legend-income">+48 000 вЂ” Р·Р°С‡РёСЃР»РµРЅРёРµ</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2>Р§С‚Рѕ РїРѕРїСЂР°РІРёС‚СЊ</h2>
+      <p>РїРѕ РїСЂР°РІРёР»Р°Рј, Р±РµР· РЅРµР№СЂРѕСЃРµС‚РµР№</p>
+    </div>
+    <div class="tips" id="tips"></div>
+    <div class="macro">
+      <span>РљР»СЋС‡РµРІР°СЏ СЃС‚Р°РІРєР° Р¦Р‘ <b>14%</b> РЅР° 13.11.2026</span>
+      <span>РРЅС„Р»СЏС†РёСЏ <b>6,35%</b> Р·Р° СЃРµРЅС‚СЏР±СЂСЊ 2026</span>
+      <span>Р РµР°Р»СЊРЅР°СЏ СЃС‚Р°РІРєР° <b>7,19%</b></span>
+      <span><a href="https://www.cbr.ru/hd_base/KeyRate/">РёСЃС‚РѕС‡РЅРёРє: Р‘Р°РЅРє Р РѕСЃСЃРёРё</a></span>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">
+      <h2>Р’СЃРµ РѕРїРµСЂР°С†РёРё</h2>
+      <p id="ops-note"></p>
+    </div>
+    <div class="ops-tools">
+      <input id="search" type="search" placeholder="РќР°Р№С‚Рё: РїСЏС‚С‘СЂРѕС‡РєР°, ozon, РјРµС‚СЂРѕвЂ¦" aria-label="РџРѕРёСЃРє РїРѕ РѕРїРµСЂР°С†РёСЏРј">
+      <select id="filter" aria-label="РљР°С‚РµРіРѕСЂРёСЏ"><option value="">Р’СЃРµ РєР°С‚РµРіРѕСЂРёРё</option></select>
+    </div>
+    <div id="ops"></div>
+  </section>
+</main>
+
+<footer class="page footer">
+  <span>Р‘Р°С„С„РµС‚ 2.0 вЂ” СѓС‡РµР±РЅС‹Р№ РїСЂРѕРµРєС‚, Р»РёС†РµР№ в„– 1523</span>
+  <span>РЎРѕРІРµС‚С‹ вЂ” РѕСЂРёРµРЅС‚РёСЂ, Р° РЅРµ РёРЅРІРµСЃС‚РёС†РёРѕРЅРЅР°СЏ СЂРµРєРѕРјРµРЅРґР°С†РёСЏ</span>
+</footer>
+
+<div class="demo-switch" role="group" aria-label="РЎРѕСЃС‚РѕСЏРЅРёРµ РґРµРјРѕ">
+  <button type="button" data-view="empty" aria-pressed="false">РџСѓСЃС‚Рѕ</button>
+  <button type="button" data-view="data" aria-pressed="true">РЎ РІС‹РїРёСЃРєРѕР№</button>
+</div>
+
+<script>
+const dashboard = {
+  income: 80000,
+  expenses: 44622.49,
+  balance: 35377.51,
+  savingsRate: 44.2,
+  periodDays: 29,
+  categories: [
+    ["РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹", 18565.68, 41.6],
+    ["РњР°СЂРєРµС‚РїР»РµР№СЃС‹", 9895.28, 22.2],
+    ["Р–РљРҐ", 6800, 15.2],
+    ["РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹", 4749.30, 10.6],
+    ["РўСЂР°РЅСЃРїРѕСЂС‚", 2844.04, 6.4],
+    ["Р Р°Р·РІР»РµС‡РµРЅРёСЏ", 848, 1.9],
+    ["РЎРІСЏР·СЊ Рё РёРЅС‚РµСЂРЅРµС‚", 650, 1.5],
+    ["Р—РґРѕСЂРѕРІСЊРµ", 270.19, 0.6]
+  ],
+  daily: {
+    "2026-10-02": [0, 2583.13], "2026-10-03": [0, 2040.43], "2026-10-04": [0, 796.27],
+    "2026-10-05": [48000, 449], "2026-10-07": [0, 650], "2026-10-08": [0, 2647.32],
+    "2026-10-10": [0, 7155.03], "2026-10-12": [0, 1443.44], "2026-10-13": [0, 3127.5],
+    "2026-10-14": [0, 2529.03], "2026-10-15": [0, 738.62], "2026-10-16": [0, 3527.14],
+    "2026-10-17": [0, 966.63], "2026-10-19": [0, 2377.53], "2026-10-20": [32000, 338.25],
+    "2026-10-21": [0, 298.09], "2026-10-22": [0, 311.6], "2026-10-23": [0, 3761.57],
+    "2026-10-24": [0, 1245.73], "2026-10-25": [0, 1838.9], "2026-10-26": [0, 1828.02],
+    "2026-10-27": [0, 867.3], "2026-10-28": [0, 369.99], "2026-10-30": [0, 2731.97]
+  }
+};
+
+const tips = [
+  {
+    figure: "44,2%", caption: "РґРѕС…РѕРґР° РѕСЃС‚Р°Р»РѕСЃСЊ",
+    title: "РҐРѕСЂРѕС€Р°СЏ РЅРѕСЂРјР° СЃР±РµСЂРµР¶РµРЅРёР№",
+    text: "Р­С‚Рѕ РІРґРІРѕРµ РІС‹С€Рµ РѕСЂРёРµРЅС‚РёСЂР° 20%. Р“Р»Р°РІРЅРѕРµ вЂ” РЅРµ С‚СЂР°С‚РёС‚СЊ РѕСЃС‚Р°С‚РѕРє, Р° РІ РґРµРЅСЊ Р·Р°СЂРїР»Р°С‚С‹ РїРµСЂРµРІРѕРґРёС‚СЊ РµРіРѕ РЅР° РЅР°РєРѕРїРёС‚РµР»СЊРЅС‹Р№ СЃС‡С‘С‚.",
+    formula: "(Р”РѕС…РѕРґС‹ в€’ Р Р°СЃС…РѕРґС‹) / Р”РѕС…РѕРґС‹ Г— 100%",
+    calculation: "(80 000 в€’ 44 622) / 80 000 Г— 100% = 44,2%"
+  },
+  {
+    figure: "4 075 в‚Ѕ", caption: "РІ РЅРµРґРµР»СЋ РЅР° СЃСѓРїРµСЂРјР°СЂРєРµС‚С‹",
+    title: "Р›РёРјРёС‚ РЅР° СЃР°РјСѓСЋ Р±РѕР»СЊС€СѓСЋ СЃС‚Р°С‚СЊСЋ",
+    text: "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹ вЂ” 41,6% РІСЃРµС… С‚СЂР°С‚. Р•СЃР»Рё РґРµСЂР¶Р°С‚СЊСЃСЏ СЌС‚РѕРіРѕ Р»РёРјРёС‚Р°, Р·Р° РјРµСЃСЏС† РѕСЃС‚Р°РЅРµС‚СЃСЏ РїСЂРёРјРµСЂРЅРѕ РЅР° 1 961 в‚Ѕ Р±РѕР»СЊС€Рµ.",
+    formula: "Р Р°СЃС…РѕРґС‹ РєР°С‚РµРіРѕСЂРёРё / РќРµРґРµР»СЊ РІ РїРµСЂРёРѕРґРµ Г— 0,9",
+    calculation: "18 566 / 4,1 Г— 0,9 = 4 075 в‚Ѕ РІ РЅРµРґРµР»СЋ"
+  },
+  {
+    figure: "10 176 в‚Ѕ", caption: "РІ РіРѕРґ РЅР° РїРѕРґРїРёСЃРєРё",
+    title: "Р”РІРµ РїРѕРґРїРёСЃРєРё СЃРїРёСЃС‹РІР°СЋС‚СЃСЏ РєР°Р¶РґС‹Р№ РјРµСЃСЏС†",
+    text: "РЇРЅРґРµРєСЃ РџР»СЋСЃ Рё РљРёРЅРѕРїРѕРёСЃРє. Р•СЃР»Рё РєР°РєРѕР№-С‚Рѕ РЅРµ РїРѕР»СЊР·СѓРµС‚РµСЃСЊ вЂ” РѕС‚РєР»СЋС‡РёС‚Рµ.",
+    formula: "Р РµРіСѓР»СЏСЂРЅС‹Рµ РїР»Р°С‚РµР¶Рё РІ РјРµСЃСЏС† Г— 12",
+    calculation: "848 Г— 12 = 10 176 в‚Ѕ РІ РіРѕРґ"
+  },
+  {
+    figure: "6 134 в‚Ѕ", caption: "РЅР° РїРѕРєСѓРїРєРё РґРµС€РµРІР»Рµ 500 в‚Ѕ",
+    title: "РњРµР»РѕС‡Рё СЃРєР»Р°РґС‹РІР°СЋС‚СЃСЏ",
+    text: "28 РјРµР»РєРёС… РїРѕРєСѓРїРѕРє вЂ” 13,7% РІСЃРµС… СЂР°СЃС…РѕРґРѕРІ, РІ РѕСЃРЅРѕРІРЅРѕРј РєРѕС„Рµ Рё РјРµС‚СЂРѕ. РџРѕСЃС‚Р°РІСЊС‚Рµ РЅР° РЅРёС… РѕР±С‰РёР№ Р»РёРјРёС‚.",
+    formula: "РЎСѓРјРјР° РјРµР»РєРёС… РїРѕРєСѓРїРѕРє / Р’СЃРµ СЂР°СЃС…РѕРґС‹ Г— 100%",
+    calculation: "6 134 / 44 622 Г— 100% = 13,7%"
+  },
+  {
+    figure: "в€’2 112 в‚Ѕ", caption: "СЃСЉРµСЃС‚ РёРЅС„Р»СЏС†РёСЏ Р·Р° РіРѕРґ",
+    title: "РћСЃС‚Р°С‚РѕРє Р»РµР¶РёС‚ Р±РµР· РїСЂРѕС†РµРЅС‚РѕРІ",
+    text: "35 378 в‚Ѕ РЅР° РєР°СЂС‚Рµ Р·Р° РіРѕРґ РѕР±РµСЃС†РµРЅСЏС‚СЃСЏ РїСЂРёРјРµСЂРЅРѕ РЅР° 2 112 в‚Ѕ. Р’РєР»Р°Рґ РїРѕ СЃС‚Р°РІРєРµ РѕРєРѕР»Рѕ РєР»СЋС‡РµРІРѕР№ РґР°Р» Р±С‹ СЂРµР°Р»СЊРЅСѓСЋ РґРѕС…РѕРґРЅРѕСЃС‚СЊ РѕРєРѕР»Рѕ 7,19% РіРѕРґРѕРІС‹С…. Р­С‚Рѕ РѕСЂРёРµРЅС‚РёСЂ: СЃС‚Р°РІРєРё Р±Р°РЅРєРѕРІ РѕС‚Р»РёС‡Р°СЋС‚СЃСЏ.",
+    formula: "(1 + СЃС‚Р°РІРєР°) / (1 + РёРЅС„Р»СЏС†РёСЏ) в€’ 1",
+    calculation: "(1 + 14,00%) / (1 + 6,35%) в€’ 1 = 7,19%"
+  }
+];
+
+const operations = [
+  ["2026-10-30T17:30", -1545.01, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-30T12:32", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-30T12:27", -886.23, "РЇРќР”Р•РљРЎ GO", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-30T08:54", -238.73, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-28T13:34", -369.99, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-27T21:17", -867.3, "Р’РљРЈРЎР’РР›Р› 118 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-26T14:37", -1828.02, "OZON.RU", "РњР°СЂРєРµС‚РїР»РµР№СЃС‹"],
+  ["2026-10-25T14:55", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-25T09:10", -1776.9, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-24T14:45", -1245.73, "Р’РљРЈРЎР’РР›Р› 118 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-23T17:21", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-23T15:34", -1913.81, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-23T12:47", -1723.76, "WILDBERRIES", "РњР°СЂРєРµС‚РїР»РµР№СЃС‹"],
+  ["2026-10-23T08:55", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-22T14:49", -311.6, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-21T21:38", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-21T21:36", -236.09, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-20T18:44", -214.25, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-20T17:48", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-20T16:02", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-20T09:00", 32000, "РђРІР°РЅСЃ РїРѕ Р—Рџ РћРћРћ Р РѕРјР°С€РєР°", "Р—Р°СЂРїР»Р°С‚Р°"],
+  ["2026-10-19T13:34", -302.87, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-19T11:57", -250.72, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-19T09:45", -317.66, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-19T08:43", -270.19, "РђРџРўР•РљРђ 36,6", "Р—РґРѕСЂРѕРІСЊРµ"],
+  ["2026-10-19T08:19", -1236.09, "Р’РљРЈРЎР’РР›Р› 118 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-17T14:47", -476.51, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-17T12:35", -490.12, "РЇРќР”Р•РљРЎ GO", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-16T14:40", -1956.79, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-16T12:35", -860.08, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-16T09:22", -710.27, "Р’РљРЈРЎРќРћ Р РўРћР§РљРђ", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-15T10:56", -738.62, "Р’РљРЈРЎР’РР›Р› 118 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-14T18:46", -723.69, "РЇРќР”Р•РљРЎ GO", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-14T14:46", -1261.09, "Р’РљРЈРЎР’РР›Р› 118 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-14T12:39", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-14T10:01", -482.25, "Р’РљРЈРЎРќРћ Р РўРћР§РљРђ", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-13T17:37", -3065.5, "OZON.RU", "РњР°СЂРєРµС‚РїР»РµР№СЃС‹"],
+  ["2026-10-13T15:55", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-12T18:58", -1381.44, "WILDBERRIES", "РњР°СЂРєРµС‚РїР»РµР№СЃС‹"],
+  ["2026-10-12T10:57", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-10T14:32", -355.03, "РљРћР¤Р•Р™РќРЇ COFIX", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-10T12:00", -6800, "Р–РљРҐ РљР’РђР РўРџР›РђРўРђ", "Р–РљРҐ"],
+  ["2026-10-08T18:09", -1969.08, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-08T17:34", -678.24, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"],
+  ["2026-10-07T12:00", -650, "РњРўРЎ РњРћР‘РР›Р¬РќРђРЇ РЎР’РЇР—Р¬", "РЎРІСЏР·СЊ Рё РёРЅС‚РµСЂРЅРµС‚"],
+  ["2026-10-05T12:00", -449, "РЇРќР”Р•РљРЎ РџР›Р®РЎ РџРћР”РџРРЎРљРђ", "Р Р°Р·РІР»РµС‡РµРЅРёСЏ"],
+  ["2026-10-05T09:00", 48000, "Р—Р°С‡РёСЃР»РµРЅРёРµ Р·Р°СЂРїР»Р°С‚С‹ РћРћРћ Р РѕРјР°С€РєР°", "Р—Р°СЂРїР»Р°С‚Р°"],
+  ["2026-10-04T17:51", -62, "РњР•РўР Рћ РњРћРЎРљР’Рђ РўР РћР™РљРђ", "РўСЂР°РЅСЃРїРѕСЂС‚"],
+  ["2026-10-04T09:30", -734.27, "Р’РљРЈРЎРќРћ Р РўРћР§РљРђ", "РљР°С„Рµ Рё СЂРµСЃС‚РѕСЂР°РЅС‹"],
+  ["2026-10-03T17:00", -2040.43, "РџРЇРўР•Р РћР§РљРђ 4512 РњРѕСЃРєРІР°", "РЎСѓРїРµСЂРјР°СЂРєРµС‚С‹"]
+];
+
+const categoryShades = ["#141414", "#3d3d3a", "#66665f", "#8d8d86", "#b2b2ab", "#cacac4", "#d9d9d3", "#e6e6e1"];
+const heatShades = ["#ffffff", "#e9ecf9", "#c3cdf3", "#8095e6", "#3c5ad6", "#1d3fcf"];
+
+function money(value, withKopecks = false) {
+  return new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: withKopecks ? 2 : 0,
+    maximumFractionDigits: withKopecks ? 2 : 0
+  }).format(value);
+}
+
+function signedMoney(value) {
+  const sign = value > 0 ? "+" : "в€’";
+  return sign + money(Math.abs(value), true) + " в‚Ѕ";
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderSummary() {
+  const [rubles, kopecks] = money(dashboard.balance, true).split(",");
+  const balance = document.getElementById("balance");
+  balance.textContent = rubles;
+  balance.append(element("span", "kop", "," + kopecks + " в‚Ѕ"));
+
+  document.getElementById("income").textContent = money(dashboard.income) + " в‚Ѕ";
+  document.getElementById("expense").textContent = money(dashboard.expenses) + " в‚Ѕ";
+  document.getElementById("per-day").textContent =
+    "РІ СЃСЂРµРґРЅРµРј " + money(dashboard.expenses / dashboard.periodDays) + " в‚Ѕ РІ РґРµРЅСЊ";
+  document.getElementById("rate").textContent = String(dashboard.savingsRate).replace(".", ",") + "%";
+  document.getElementById("rate-fill").style.width = dashboard.savingsRate + "%";
+  document.getElementById("ops-count").textContent = "54";
+}
+
+function renderCategories() {
+  const split = document.getElementById("split");
+  const table = document.getElementById("categories");
+
+  dashboard.categories.forEach(([name, amount, share], index) => {
+    const shade = categoryShades[index];
+
+    const part = element("div");
+    part.style.flex = String(share);
+    part.style.background = shade;
+    part.title = name + " вЂ” " + share + "%";
+    split.append(part);
+
+    const row = element("tr", index === 0 ? "top" : "");
+    const swatchCell = element("td", "swatch");
+    const swatch = element("i");
+    swatch.style.background = shade;
+    swatchCell.append(swatch);
+    row.append(
+      swatchCell,
+      element("td", "", name),
+      element("td", "amount num", money(amount) + " в‚Ѕ"),
+      element("td", "share num", String(share).replace(".", ",") + "%")
+    );
+    table.append(row);
+  });
+}
+
+function heatShade(spent, maxSpent) {
+  if (!spent) return heatShades[0];
+  const level = Math.min(heatShades.length - 1, Math.ceil((spent / maxSpent) * (heatShades.length - 1)));
+  return heatShades[level];
+}
+
+function renderCalendar() {
+  const calendar = document.getElementById("calendar");
+  ["РїРЅ", "РІС‚", "СЃСЂ", "С‡С‚", "РїС‚", "СЃР±", "РІСЃ"].forEach((name) => calendar.append(element("div", "dow", name)));
+
+  const firstDay = new Date(2026, 9, 1);
+  const leadingBlanks = (firstDay.getDay() + 6) % 7;
+  for (let i = 0; i < leadingBlanks; i++) calendar.append(element("div", "day empty"));
+
+  const maxSpent = Math.max(...Object.values(dashboard.daily).map(([, spent]) => spent));
+
+  for (let day = 1; day <= 31; day++) {
+    const key = "2026-10-" + String(day).padStart(2, "0");
+    const [income, spent] = dashboard.daily[key] || [0, 0];
+    const shade = heatShade(spent, maxSpent);
+    const cell = element("div", "day");
+    cell.style.background = shade;
+    if (heatShades.indexOf(shade) >= 4) cell.classList.add("dark");
+
+    const top = element("div");
+    top.append(element("span", "date", String(day)));
+    cell.append(top);
+
+    const bottom = element("div");
+    if (income) bottom.append(element("div", "income num", "+" + money(income)));
+    if (spent) bottom.append(element("div", "spent num", money(spent)));
+    cell.append(bottom);
+    calendar.append(cell);
+  }
+
+  const scale = document.getElementById("legend-scale");
+  heatShades.forEach((shade) => {
+    const swatch = element("i");
+    swatch.style.background = shade;
+    swatch.style.border = "1px solid var(--rule)";
+    scale.append(swatch);
+  });
+}
+
+function renderTips() {
+  const list = document.getElementById("tips");
+  tips.forEach((tip) => {
+    const row = element("article", "tip");
+
+    const figure = element("div", "tip-figure", tip.figure);
+    figure.append(element("small", "", tip.caption));
+
+    const body = element("div");
+    const calc = element("div", "calc");
+    calc.append(element("div", "", tip.formula), element("div", "", tip.calculation));
+    body.append(element("h3", "", tip.title), element("p", "", tip.text), calc);
+
+    row.append(figure, body);
+    list.append(row);
+  });
+}
+
+function dayHeading(date) {
+  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", weekday: "long" }).format(date);
+}
+
+function renderOperations() {
+  const search = document.getElementById("search").value.trim().toLowerCase();
+  const category = document.getElementById("filter").value;
+  const container = document.getElementById("ops");
+  container.replaceChildren();
+
+  const visible = operations.filter(([, , description, operationCategory]) => {
+    const matchesSearch = !search || description.toLowerCase().includes(search);
+    const matchesCategory = !category || operationCategory === category;
+    return matchesSearch && matchesCategory;
+  });
+
+  document.getElementById("ops-note").textContent = "РїРѕРєР°Р·Р°РЅРѕ " + visible.length + " РёР· 54";
+
+  const groups = new Map();
+  visible.forEach((operation) => {
+    const day = operation[0].slice(0, 10);
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(operation);
+  });
+
+  groups.forEach((dayOperations, day) => {
+    const dayTotal = dayOperations.reduce((sum, [, amount]) => sum + amount, 0);
+    const heading = element("div", "ops-day");
+    heading.append(element("span", "", dayHeading(new Date(day))), element("span", "", signedMoney(dayTotal)));
+    container.append(heading);
+
+    dayOperations.forEach(([moment, amount, description, operationCategory]) => {
+      const row = element("div", "op");
+      row.append(
+        element("span", "time num", moment.slice(11, 16)),
+        element("span", "", description),
+        element("span", "cat", operationCategory),
+        element("span", "sum num" + (amount > 0 ? " plus" : ""), signedMoney(amount))
+      );
+      container.append(row);
+    });
+  });
+}
+
+function setupOperationFilters() {
+  const filter = document.getElementById("filter");
+  [...new Set(operations.map(([, , , operationCategory]) => operationCategory))].sort().forEach((name) => {
+    const option = element("option", "", name);
+    option.value = name;
+    filter.append(option);
+  });
+  filter.addEventListener("change", renderOperations);
+  document.getElementById("search").addEventListener("input", renderOperations);
+}
+
+function setupDemoSwitch() {
+  const buttons = document.querySelectorAll(".demo-switch button");
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const showData = button.dataset.view === "data";
+      document.getElementById("data-view").hidden = !showData;
+      document.getElementById("empty-view").hidden = showData;
+      document.getElementById("topbar-actions").hidden = !showData;
+      buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    });
+  });
+}
+
+renderSummary();
+renderCategories();
+renderCalendar();
+renderTips();
+setupOperationFilters();
+renderOperations();
+setupDemoSwitch();
+</script>
+</body>
+</html>
