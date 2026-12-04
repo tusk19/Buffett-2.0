@@ -44,3 +44,238 @@ function Welcome({ onUpload, uploading }: { onUpload: (file: File) => void; uplo
   )
 }
 
+export default function Home() {
+  const [statements, setStatements] = useState<Statement[]>([])
+  const [selectedStatementId, setSelectedStatementId] = useState('')
+  const [dashboardData, setDashboardData] = useState<AnalyticsResponse | null>(null)
+  const [overviewLoaded, setOverviewLoaded] = useState(false)
+  const [overviewError, setOverviewError] = useState('')
+
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [totalTransactions, setTotalTransactions] = useState(0)
+  const [allTransactionsCount, setAllTransactionsCount] = useState(0)
+  const [categories, setCategories] = useState<string[]>([])
+  const [page, setPage] = useState(1)
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [transactionsError, setTransactionsError] = useState('')
+
+  const [dataVersion, setDataVersion] = useState(0)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const [lastUpload, setLastUpload] = useState<LastUpload | null>(null)
+  const [showUploader, setShowUploader] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const statementId = selectedStatementId || undefined
+  const hasFilters = Boolean(search || category)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadOverview() {
+      setOverviewError('')
+      try {
+        const [analytics, statementData] = await Promise.all([
+          apiClient.get_dashboard_data({ statement_id: statementId }, controller.signal),
+          apiClient.list_statements(controller.signal),
+        ])
+        if (controller.signal.aborted) return
+        setDashboardData(analytics)
+        setStatements(statementData.statements)
+      } catch (reason) {
+        if (!isAbort(reason) && !controller.signal.aborted) setOverviewError(errorText(reason, 'Не удалось загрузить данные'))
+      } finally {
+        if (!controller.signal.aborted) setOverviewLoaded(true)
+      }
+    }
+
+    loadOverview()
+    return () => controller.abort()
+  }, [statementId, dataVersion])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(1)
+    }, SEARCH_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadTransactions() {
+      setTransactionsError('')
+      try {
+        const result = await apiClient.list_transactions(
+          { page, limit: PAGE_SIZE, statement_id: statementId, search, category },
+          controller.signal,
+        )
+        if (controller.signal.aborted) return
+        setTransactions(result.transactions)
+        setTotalTransactions(result.total)
+        setCategories(result.categories)
+        if (!search && !category) setAllTransactionsCount(result.total)
+      } catch (reason) {
+        if (!isAbort(reason) && !controller.signal.aborted) setTransactionsError(errorText(reason, 'Не удалось загрузить операции'))
+      }
+    }
+
+    loadTransactions()
+    return () => controller.abort()
+  }, [statementId, page, search, category, dataVersion])
+
+  const dayTotals = useMemo(() => {
+    if (hasFilters || !dashboardData) return undefined
+    return new Map(dashboardData.daily_history.map((entry) => [entry.date.slice(0, 10), entry.income - entry.expense]))
+  }, [dashboardData, hasFilters])
+
+  const selectStatement = (id: string) => {
+    setSelectedStatementId(id)
+    setPage(1)
+    setCategory('')
+    setSearchInput('')
+  }
+
+  const uploadStatement = async (file: File) => {
+    setUploading(true)
+    setUploadError('')
+    setMessage('')
+    try {
+      const result = await apiClient.upload_statement({ file })
+      setLastUpload({ statementId: result.statement_id, bank: result.bank })
+      setShowUploader(false)
+      selectStatement(result.statement_id)
+      setDataVersion((value) => value + 1)
+    } catch (reason) {
+      setUploadError(errorText(reason, 'Не удалось обработать выписку'))
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const deleteData = async () => {
+    if (!window.confirm('Удалить все загруженные вами выписки и операции? Это действие нельзя отменить.')) return
+    setDeleting(true)
+    setMessage('')
+    try {
+      const result = await apiClient.delete_session_data()
+      setLastUpload(null)
+      selectStatement('')
+      setDataVersion((value) => value + 1)
+      setMessage(`${result.message}. Удалено выписок: ${result.deleted_statements}.`)
+    } catch (reason) {
+      setOverviewError(errorText(reason, 'Не удалось удалить данные'))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const hasData = statements.length > 0
+  const selectedStatement = statements.find((statement) => statement.id === selectedStatementId)
+  const onlyStatement = statements.length === 1 ? statements[0] : undefined
+  const scopeName = selectedStatement?.filename ?? onlyStatement?.filename ?? 'все выписки'
+  const bank = lastUpload && lastUpload.statementId === (selectedStatement ?? onlyStatement)?.id ? lastUpload.bank : ''
+  const history = dashboardData?.daily_history ?? []
+  const period = history.length ? formatPeriod(history[0].date, history[history.length - 1].date) : ''
+  const operationsText = `${allTransactionsCount} ${pluralize(allTransactionsCount, 'операция', 'операции', 'операций')}`
+  const meta = [bank, scopeName, period, operationsText].filter(Boolean).join(' · ')
+
+  return (
+    <>
+      <header className="page topbar">
+        <div className="wordmark">Баффет <span>/ разбор выписки</span></div>
+        {hasData && (
+          <div className="topbar-actions">
+            <button type="button" className="link-button" onClick={() => setShowUploader((value) => !value)} aria-expanded={showUploader}>
+              {showUploader ? 'Скрыть загрузку' : 'Загрузить выписку'}
+            </button>
+            <button type="button" className="link-button danger" onClick={deleteData} disabled={deleting}>
+              {deleting ? 'Удаляем…' : 'Удалить данные'}
+            </button>
+          </div>
+        )}
+      </header>
+
+      <main className="page">
+        {message && <p role="status" className="notice">{message}</p>}
+        {uploadError && <p role="alert" className="notice error">{uploadError}</p>}
+        {overviewError && (
+          <p role="alert" className="notice error">
+            {overviewError}{' '}
+            <button type="button" className="link-button" onClick={() => setDataVersion((value) => value + 1)}>Повторить</button>
+          </p>
+        )}
+
+        {!overviewLoaded && <p className="loading-line" role="status">Загружаем…</p>}
+
+        {overviewLoaded && !hasData && !overviewError && <Welcome onUpload={uploadStatement} uploading={uploading} />}
+
+        {hasData && (
+          <>
+            {showUploader && (
+              <div className="uploader-strip">
+                <FileUpload onUpload={uploadStatement} uploading={uploading} />
+              </div>
+            )}
+
+            {statements.length > 1 && (
+              <div className="uploader-strip">
+                <select
+                  aria-label="Выписка для анализа"
+                  className="field"
+                  value={selectedStatementId}
+                  onChange={(event) => selectStatement(event.target.value)}
+                >
+                  <option value="">Все выписки вместе</option>
+                  {statements.map((statement) => <option key={statement.id} value={statement.id}>{statement.filename}</option>)}
+                </select>
+              </div>
+            )}
+
+            {dashboardData && <Dashboard data={dashboardData} meta={meta} />}
+
+            <FinancialAdvisor statementId={statementId} hasTransactions={allTransactionsCount > 0} dataVersion={dataVersion} />
+
+            <section className="section" aria-labelledby="transactions-title">
+              <div className="section-title">
+                <h2 id="transactions-title">Все операции</h2>
+                <p>{hasFilters ? `найдено ${totalTransactions} из ${allTransactionsCount}` : operationsText}</p>
+              </div>
+              <div className="ops-tools">
+                <input
+                  type="search"
+                  className="field"
+                  placeholder="Найти: пятёрочка, ozon, метро…"
+                  aria-label="Поиск по операциям"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                />
+                <select
+                  aria-label="Категория"
+                  className="field"
+                  value={category}
+                  onChange={(event) => { setCategory(event.target.value); setPage(1) }}
+                >
+                  <option value="">Все категории</option>
+                  {categories.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </div>
+              {transactionsError
+                ? <p role="alert" className="notice error">{transactionsError}</p>
+                : <TransactionTable transactions={transactions} total={totalTransactions} page={page} pageSize={PAGE_SIZE} onPageChange={setPage} dayTotals={dayTotals} />}
+            </section>
+          </>
+        )}
+      </main>
+
+      <footer className="page footer">
+        <span>Баффет 2.0 — учебный проект Университетского лицея № 1523</span>
+        <span>Советы — ориентир, а не индивидуальная инвестиционная рекомендация</span>
+      </footer>
+    </>
+  )
+}
