@@ -1,4 +1,5 @@
 import io
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,12 +31,27 @@ def client(tmp_path, monkeypatch):
         yield test_client
 
 
+FONT_CANDIDATES = [
+    r"C:\Windows\Fonts\arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+]
+
+
+def _test_font():
+    for path in FONT_CANDIDATES:
+        if os.path.exists(path):
+            pdfmetrics.registerFont(TTFont("TestArial", path))
+            return "TestArial"
+    raise RuntimeError("Нет шрифта с кириллицей")
+
+
 def make_pdf(lines):
     buffer = io.BytesIO()
-    pdfmetrics.registerFont(TTFont("TestArial", r"C:\Windows\Fonts\arial.ttf"))
+    font = _test_font()
     document = canvas.Canvas(buffer)
     text = document.beginText(40, 800)
-    text.setFont("TestArial", 10)
+    text.setFont(font, 10)
     for line in lines:
         text.textLine(line)
     document.drawText(text)
