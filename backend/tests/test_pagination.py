@@ -1,16 +1,15 @@
 import io
 
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
+from conftest import _test_font
 from reportlab.pdfgen import canvas
 
 
 def test_transactions_are_paginated_beyond_one_hundred(client):
-    pdfmetrics.registerFont(TTFont("PaginationArial", r"C:\Windows\Fonts\arial.ttf"))
+    font = _test_font()
     buffer = io.BytesIO()
     document = canvas.Canvas(buffer)
     text = document.beginText(30, 810)
-    text.setFont("PaginationArial", 5)
+    text.setFont(font, 5)
     text.setLeading(5)
     text.textLine("ПАО Сбербанк")
     for index in range(120):
