@@ -125,7 +125,7 @@ test('search and category filter are sent to the server', async () => {
 })
 
 
-test('upload selects the new statement and shows its bank', async () => {
+test('upload shows combined report after another statement is added', async () => {
   vi.mocked(apiClient.upload_statement).mockResolvedValue({ statement_id: 'statement-new', filename: 'new.pdf', bank: 'Сбербанк', transaction_count: 2, message: 'Готово' })
   render(<Home />)
   await screen.findByText('ПЯТЕРОЧКА')
@@ -138,12 +138,13 @@ test('upload selects the new statement and shows its bank', async () => {
     target: { files: [new File(['%PDF'], 'new.pdf', { type: 'application/pdf' })] },
   })
 
-  await waitFor(() => expect(apiClient.list_transactions).toHaveBeenLastCalledWith(
-    { page: 1, limit: 25, statement_id: 'statement-new', search: '', category: '' },
+  const statementSelect = await screen.findByLabelText('Выписка для анализа')
+  await waitFor(() => expect(statementSelect).toHaveValue(''))
+  expect(apiClient.list_transactions).toHaveBeenLastCalledWith(
+    { page: 1, limit: 25, statement_id: undefined, search: '', category: '' },
     expect.any(AbortSignal),
-  ))
-  expect(await screen.findByText(/^Сбербанк · new\.pdf · /)).toBeInTheDocument()
-  expect(screen.getByLabelText('Выписка для анализа')).toHaveValue('statement-new')
+  )
+  expect(await screen.findByText(/все выписки ·/)).toBeInTheDocument()
 })
 
 
