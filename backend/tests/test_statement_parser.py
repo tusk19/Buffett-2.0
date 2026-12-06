@@ -14,6 +14,41 @@ def test_tbank_operations_get_russian_categories(tbank_pdf):
     assert parser.detect_bank(tbank_pdf) == "Т-Банк"
 
 
+def test_tbank_modern_statement_with_decimal_dots():
+    from conftest import make_pdf
+
+    pdf = make_pdf([
+        "Выписка по договору №1234567890",
+        "Дата и время операции Дата обработки Описание Сумма операции Сумма в валюте счёта",
+        "11.10.26 10:47 11.10.26 Оплата в TEST MARKET 726.90 ₽ 726.90 ₽",
+        "13.10.26 13.10.26 Пополнение. Система быстрых платежей + 5 000.00 ₽ + 5 000.00 ₽",
+    ])
+
+    bank, transactions = StatementParser().parse_with_bank(pdf)
+
+    assert bank == "Т-Банк"
+    assert len(transactions) == 2
+    assert transactions[0]["amount"] == -726.90
+    assert transactions[0]["balance"] is None
+    assert transactions[0]["description"] == "Оплата в TEST MARKET"
+    assert transactions[1]["amount"] == 5_000
+    assert transactions[1]["balance"] is None
+
+
+def test_tbank_modern_amount_does_not_absorb_merchant_number():
+    from conftest import make_pdf
+
+    pdf = make_pdf([
+        "Выписка по договору №1234567890",
+        "12.10.26 18:01 12.10.26 Оплата в TEST SHOP 2278 163.98 ₽ 163.98 ₽",
+    ])
+
+    _, transactions = StatementParser().parse_with_bank(pdf)
+
+    assert transactions[0]["amount"] == -163.98
+    assert transactions[0]["description"] == "Оплата в TEST SHOP 2278"
+
+
 def test_vtb_operations_with_multiline_description(vtb_pdf):
     parser = StatementParser()
 
