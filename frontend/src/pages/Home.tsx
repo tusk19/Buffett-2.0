@@ -150,7 +150,7 @@ export default function Home() {
       setLastUpload({ statementId: result.statement_id, bank: result.bank })
       setShowUploader(false)
       setShowHome(false)
-      selectStatement(result.statement_id)
+      selectStatement('')
       setDataVersion((value) => value + 1)
     } catch (reason) {
       setUploadError(errorText(reason, 'Не удалось обработать выписку'))
