@@ -247,7 +247,7 @@ export default function Home() {
               </div>
             )}
 
-            {dashboardData && <Dashboard data={dashboardData} meta={meta} />}
+            {dashboardData && <Dashboard data={dashboardData} meta={meta} onAddStatement={() => setShowUploader(true)} />}
 
             <FinancialAdvisor statementId={statementId} hasTransactions={allTransactionsCount > 0} dataVersion={dataVersion} />
 

@@ -6,6 +6,7 @@ const SAVINGS_TARGET = 20
 interface Props {
   data: AnalyticsResponse
   meta: string
+  onAddStatement?: () => void
 }
 
 function periodDays(data: AnalyticsResponse): number {
@@ -16,7 +17,7 @@ function periodDays(data: AnalyticsResponse): number {
   return Math.round((last - first) / 86_400_000) + 1
 }
 
-export function Summary({ data, meta }: Props) {
+export function Summary({ data, meta, onAddStatement }: Props) {
   const isDeficit = data.net_balance < 0
   const { rubles, kopecks } = splitKopecks(data.net_balance)
   const incomeDays = data.daily_history.filter((entry) => entry.income > 0).length
@@ -26,7 +27,14 @@ export function Summary({ data, meta }: Props) {
   return (
     <>
       <div className="statement-head">
-        <p className="statement-meta">{meta}</p>
+        <div className="statement-source">
+          <p className="statement-meta">{meta}</p>
+          {onAddStatement && (
+            <button type="button" className="statement-add" onClick={onAddStatement} aria-label="Добавить ещё выписку">
+              + Добавить ещё выписку
+            </button>
+          )}
+        </div>
         <p className="balance-label">{isDeficit ? 'Не хватило за период' : 'Осталось после всех трат'}</p>
         <p className={`balance ${isDeficit ? 'negative' : ''}`} data-testid="balance">
           {rubles}<span className="kopecks">{kopecks}</span>
