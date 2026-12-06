@@ -80,6 +80,21 @@ test('loaded statement shows summary, period and operations', async () => {
 })
 
 
+test('home button returns to upload screen without deleting statements', async () => {
+  render(<Home />)
+  await screen.findByText('ПЯТЕРОЧКА')
+
+  fireEvent.click(screen.getByRole('button', { name: 'На главную' }))
+
+  expect(await screen.findByRole('heading', { name: 'Куда ушли деньги за месяц' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Выберите PDF-файл')).toBeInTheDocument()
+  expect(apiClient.delete_session_data).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Вернуться к анализу' }))
+  expect(await screen.findByText('ПЯТЕРОЧКА')).toBeInTheDocument()
+})
+
+
 test('search and category filter are sent to the server', async () => {
   render(<Home />)
   await screen.findByText('ПЯТЕРОЧКА')
