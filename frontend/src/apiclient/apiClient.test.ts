@@ -23,6 +23,21 @@ test('API client returns typed data and sends session cookie', async () => {
 })
 
 
+test('API client sends every statement in the current analysis set', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    transactions: [], total: 0, page: 1, limit: 50, categories: [],
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+  vi.stubGlobal('fetch', fetchMock)
+
+  await apiClient.list_transactions({ statement_ids: ['first', 'second'] })
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/transactions?statement_ids=first&statement_ids=second',
+    expect.objectContaining({ credentials: 'include' }),
+  )
+})
+
+
 test('API client shows server message without exposing a stack trace', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     detail: 'В документе не найдены операции',

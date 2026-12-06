@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
 from uuid import UUID, uuid4
-from app.libs.storage import clear_session, get_all_transactions, get_transactions_for_statement, get_all_statements
+from app.libs.storage import clear_session, get_all_transactions, get_transactions_for_statement, get_transactions_for_statements, get_all_statements
 from app.session import get_session_id
 
 router = APIRouter()
@@ -40,12 +40,15 @@ async def list_transactions(
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=100),
     statement_id: Optional[UUID] = None,
+    statement_ids: Optional[list[UUID]] = Query(None),
     search: str = Query("", max_length=100),
     category: str = Query("", max_length=100),
 ):
     session_id = get_session_id(request, response)
     if statement_id:
         all_transactions = get_transactions_for_statement(statement_id, session_id)
+    elif statement_ids is not None:
+        all_transactions = get_transactions_for_statements(statement_ids, session_id)
     else:
         all_transactions = get_all_transactions(session_id)
 

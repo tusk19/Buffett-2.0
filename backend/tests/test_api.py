@@ -50,3 +50,27 @@ def test_insights_use_only_selected_statement(client, sber_pdf):
     assert response.status_code == 200, response.text
     assert response.json()["metrics"]["income"] == 10_000
     assert response.json()["metrics"]["expenses"] == 1_000
+
+
+def test_analysis_scope_uses_only_requested_statements(client, sber_pdf):
+    uploaded = [
+        client.post(
+            "/api/upload-statement",
+            files={"file": (f"statement-{index}.pdf", sber_pdf, "application/pdf")},
+        ).json()
+        for index in range(3)
+    ]
+    selected_ids = [uploaded[0]["statement_id"], uploaded[2]["statement_id"]]
+    query = [("statement_ids", statement_id) for statement_id in selected_ids]
+
+    dashboard = client.get("/api/dashboard-data", params=query)
+    transactions = client.get("/api/transactions", params=query)
+    insights = client.post("/api/generate-insights", params=query)
+
+    assert dashboard.status_code == 200, dashboard.text
+    assert dashboard.json()["total_income"] == 20_000
+    assert dashboard.json()["total_expenses"] == 2_000
+    assert transactions.json()["total"] == 4
+    assert {item["statement_id"] for item in transactions.json()["transactions"]} == set(selected_ids)
+    assert insights.json()["metrics"]["income"] == 20_000
+    assert insights.json()["metrics"]["expenses"] == 2_000

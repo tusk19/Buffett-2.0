@@ -80,6 +80,61 @@ test('loaded statement shows summary, period and operations', async () => {
 })
 
 
+test('main upload starts a fresh set and ignores eight historical statements', async () => {
+  const historical = Array.from({ length: 8 }, (_, index) => ({
+    id: `historical-${index}`,
+    filename: `historical-${index}.pdf`,
+    uploaded_at: '2026-11-09T10:00:00',
+    status: 'completed',
+  }))
+  let stored = historical
+  vi.mocked(apiClient.list_statements).mockImplementation(async () => ({ statements: stored }))
+  vi.mocked(apiClient.upload_statement).mockImplementation(async ({ file }) => {
+    const number = stored.length - historical.length + 1
+    const statement = { id: `current-${number}`, filename: file.name, uploaded_at: '2026-11-10T10:00:00', status: 'completed' }
+    stored = [...stored, statement]
+    return { statement_id: statement.id, filename: file.name, bank: 'Сбербанк', transaction_count: 2, message: 'Готово' }
+  })
+  render(<Home />)
+  await screen.findByText('ПЯТЕРОЧКА')
+
+  fireEvent.click(screen.getByRole('button', { name: 'На главную' }))
+  fireEvent.change(screen.getByLabelText('Выберите PDF-файл'), {
+    target: { files: [new File(['%PDF'], 'current-1.pdf', { type: 'application/pdf' })] },
+  })
+  await waitFor(() => expect(apiClient.list_transactions).toHaveBeenLastCalledWith(
+    { page: 1, limit: 25, statement_id: 'current-1', search: '', category: '' },
+    expect.any(AbortSignal),
+  ))
+  expect(apiClient.get_dashboard_data).toHaveBeenLastCalledWith(
+    { statement_id: 'current-1' },
+    expect.any(AbortSignal),
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить ещё выписку' }))
+  fireEvent.change(screen.getByLabelText('Выберите PDF-файл'), {
+    target: { files: [new File(['%PDF'], 'current-2.pdf', { type: 'application/pdf' })] },
+  })
+  await waitFor(() => expect(apiClient.list_transactions).toHaveBeenLastCalledWith(
+    { page: 1, limit: 25, statement_id: undefined, statement_ids: ['current-1', 'current-2'], search: '', category: '' },
+    expect.any(AbortSignal),
+  ))
+  expect(apiClient.get_dashboard_data).toHaveBeenLastCalledWith(
+    { statement_id: undefined, statement_ids: ['current-1', 'current-2'] },
+    expect.any(AbortSignal),
+  )
+  await waitFor(() => expect(apiClient.generate_insights).toHaveBeenLastCalledWith(
+    undefined,
+    expect.any(AbortSignal),
+    ['current-1', 'current-2'],
+  ))
+  const select = screen.getByLabelText('Выписка для анализа') as HTMLSelectElement
+  expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+    'Все выписки вместе', 'current-1.pdf', 'current-2.pdf',
+  ])
+})
+
+
 test('statement header button opens upload for another bank', async () => {
   render(<Home />)
   await screen.findByText('ПЯТЕРОЧКА')
@@ -125,7 +180,7 @@ test('search and category filter are sent to the server', async () => {
 })
 
 
-test('upload shows combined report after another statement is added', async () => {
+test('adding a statement combines only the current analysis set', async () => {
   vi.mocked(apiClient.upload_statement).mockResolvedValue({ statement_id: 'statement-new', filename: 'new.pdf', bank: 'Сбербанк', transaction_count: 2, message: 'Готово' })
   render(<Home />)
   await screen.findByText('ПЯТЕРОЧКА')
@@ -133,7 +188,7 @@ test('upload shows combined report after another statement is added', async () =
   vi.mocked(apiClient.list_statements).mockResolvedValue({
     statements: [oldStatement, { id: 'statement-new', filename: 'new.pdf', uploaded_at: '2026-11-10T10:00:00', status: 'completed' }],
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Загрузить выписку' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить ещё выписку' }))
   fireEvent.change(screen.getByLabelText('Выберите PDF-файл'), {
     target: { files: [new File(['%PDF'], 'new.pdf', { type: 'application/pdf' })] },
   })
@@ -141,10 +196,10 @@ test('upload shows combined report after another statement is added', async () =
   const statementSelect = await screen.findByLabelText('Выписка для анализа')
   await waitFor(() => expect(statementSelect).toHaveValue(''))
   expect(apiClient.list_transactions).toHaveBeenLastCalledWith(
-    { page: 1, limit: 25, statement_id: undefined, search: '', category: '' },
+    { page: 1, limit: 25, statement_id: undefined, statement_ids: ['statement-old', 'statement-new'], search: '', category: '' },
     expect.any(AbortSignal),
   )
-  expect(await screen.findByText(/все выписки ·/)).toBeInTheDocument()
+  expect(await screen.findByText(/2 выписки вместе ·/)).toBeInTheDocument()
 })
 
 

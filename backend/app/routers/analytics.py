@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import date
 from uuid import UUID
-from app.libs.storage import get_all_transactions, get_transactions_for_statement
+from app.libs.storage import get_all_transactions, get_transactions_for_statement, get_transactions_for_statements
 from app.session import get_session_id
 from collections import defaultdict
 
@@ -37,10 +37,13 @@ async def get_dashboard_data(
     request: Request,
     response: Response,
     statement_id: Optional[UUID] = Query(None),
+    statement_ids: Optional[list[UUID]] = Query(None),
 ):
     session_id = get_session_id(request, response)
     if statement_id:
         transactions = get_transactions_for_statement(statement_id, session_id)
+    elif statement_ids is not None:
+        transactions = get_transactions_for_statements(statement_ids, session_id)
     else:
         transactions = get_all_transactions(session_id)
 
