@@ -24,6 +24,12 @@ SBER_SERVICE_LINES = ("Дата формирования", "ПАО Сберба�
 TBANK_DATE = re.compile(r"\d{2}\.\d{2}\.\d{2,4}")
 TBANK_TIME = re.compile(r"\d{2}:\d{2}")
 TBANK_MONEY = re.compile(r"[+-]?\s*\d[\d\s.]*,\d{2}")
+TBANK_MODERN_ROW = re.compile(
+    r"^(?P<date>\d{2}\.\d{2}\.\d{2,4})(?:\s+(?P<time>\d{2}:\d{2}))?\s+"
+    r"\d{2}\.\d{2}\.\d{2,4}\s+(?P<description>.*)\s+"
+    r"(?P<amount>[+-]?\s*\d[\d\s ]*\.\d{2}\s*₽)\s+"
+    r"(?P=amount)$"
+)
 TBANK_SERVICE_LINES = ("Выписка по договору", "Баланс на", "Страница")
 
 VTB_ROW = re.compile(
@@ -66,7 +72,7 @@ def detect_bank_in_header(lines: list[str]) -> str:
         return VTB
     if "КАТЕГОРИЯ" in text or "Расшифровка операций" in text or "ПАО Сбербанк" in text:
         return SBER
-    if "T-BANK" in text or "T-Банк" in text or "Т-Банк" in text:
+    if "T-BANK" in text or "T-Банк" in text or "Т-Банк" in text or "Выписка по договору" in text:
         return TBANK
     return UNKNOWN
 
@@ -110,6 +116,20 @@ def parse_tbank_lines(lines: list[str]) -> list[dict[str, Any]]:
     for raw in lines:
         line = raw.strip()
         if not line:
+            continue
+        modern_match = TBANK_MODERN_ROW.match(line)
+        if modern_match:
+            current = {
+                "transaction_date": datetime.strptime(
+                    f"{full_year_date(modern_match.group('date'))} {modern_match.group('time') or '00:00'}",
+                    "%d.%m.%Y %H:%M",
+                ),
+                "amount": signed_expense_by_default(modern_match.group("amount")),
+                "balance": None,
+                "category": "other",
+                "description": modern_match.group("description").strip(),
+            }
+            transactions.append(current)
             continue
         dates = TBANK_DATE.findall(line)
         amounts = list(TBANK_MONEY.finditer(line))

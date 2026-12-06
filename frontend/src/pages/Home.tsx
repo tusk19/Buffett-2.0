@@ -66,6 +66,7 @@ export default function Home() {
   const [uploadError, setUploadError] = useState('')
   const [lastUpload, setLastUpload] = useState<LastUpload | null>(null)
   const [showUploader, setShowUploader] = useState(false)
+  const [showHome, setShowHome] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -148,6 +149,7 @@ export default function Home() {
       const result = await apiClient.upload_statement({ file })
       setLastUpload({ statementId: result.statement_id, bank: result.bank })
       setShowUploader(false)
+      setShowHome(false)
       selectStatement(result.statement_id)
       setDataVersion((value) => value + 1)
     } catch (reason) {
@@ -190,9 +192,18 @@ export default function Home() {
         <div className="wordmark">Баффет <span>/ разбор выписки</span></div>
         {hasData && (
           <div className="topbar-actions">
-            <button type="button" className="link-button" onClick={() => setShowUploader((value) => !value)} aria-expanded={showUploader}>
-              {showUploader ? 'Скрыть загрузку' : 'Загрузить выписку'}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => { setShowHome((value) => !value); setShowUploader(false); setUploadError('') }}
+            >
+              {showHome ? 'Вернуться к анализу' : 'На главную'}
             </button>
+            {!showHome && (
+              <button type="button" className="link-button" onClick={() => setShowUploader((value) => !value)} aria-expanded={showUploader}>
+                {showUploader ? 'Скрыть загрузку' : 'Загрузить выписку'}
+              </button>
+            )}
             <button type="button" className="link-button danger" onClick={deleteData} disabled={deleting}>
               {deleting ? 'Удаляем…' : 'Удалить данные'}
             </button>
@@ -212,9 +223,9 @@ export default function Home() {
 
         {!overviewLoaded && <p className="loading-line" role="status">Загружаем…</p>}
 
-        {overviewLoaded && !hasData && !overviewError && <Welcome onUpload={uploadStatement} uploading={uploading} />}
+        {overviewLoaded && (showHome || !hasData) && !overviewError && <Welcome onUpload={uploadStatement} uploading={uploading} />}
 
-        {hasData && (
+        {hasData && !showHome && (
           <>
             {showUploader && (
               <div className="uploader-strip">
