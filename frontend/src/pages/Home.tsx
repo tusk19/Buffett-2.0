@@ -47,6 +47,7 @@ function Welcome({ onUpload, uploading }: { onUpload: (file: File) => void; uplo
 export default function Home() {
   const [statements, setStatements] = useState<Statement[]>([])
   const [selectedStatementId, setSelectedStatementId] = useState('')
+  const [analysisStatementIds, setAnalysisStatementIds] = useState<string[] | null>(null)
   const [dashboardData, setDashboardData] = useState<AnalyticsResponse | null>(null)
   const [overviewLoaded, setOverviewLoaded] = useState(false)
   const [overviewError, setOverviewError] = useState('')
@@ -71,6 +72,7 @@ export default function Home() {
   const [message, setMessage] = useState('')
 
   const statementId = selectedStatementId || undefined
+  const statementIds = !statementId && analysisStatementIds?.length ? analysisStatementIds : undefined
   const hasFilters = Boolean(search || category)
 
   useEffect(() => {
@@ -80,7 +82,10 @@ export default function Home() {
       setOverviewError('')
       try {
         const [analytics, statementData] = await Promise.all([
-          apiClient.get_dashboard_data({ statement_id: statementId }, controller.signal),
+          apiClient.get_dashboard_data({
+            statement_id: statementId,
+            ...(statementIds ? { statement_ids: statementIds } : {}),
+          }, controller.signal),
           apiClient.list_statements(controller.signal),
         ])
         if (controller.signal.aborted) return
@@ -95,7 +100,7 @@ export default function Home() {
 
     loadOverview()
     return () => controller.abort()
-  }, [statementId, dataVersion])
+  }, [statementId, statementIds, dataVersion])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -112,7 +117,14 @@ export default function Home() {
       setTransactionsError('')
       try {
         const result = await apiClient.list_transactions(
-          { page, limit: PAGE_SIZE, statement_id: statementId, search, category },
+          {
+            page,
+            limit: PAGE_SIZE,
+            statement_id: statementId,
+            ...(statementIds ? { statement_ids: statementIds } : {}),
+            search,
+            category,
+          },
           controller.signal,
         )
         if (controller.signal.aborted) return
@@ -127,7 +139,7 @@ export default function Home() {
 
     loadTransactions()
     return () => controller.abort()
-  }, [statementId, page, search, category, dataVersion])
+  }, [statementId, statementIds, page, search, category, dataVersion])
 
   const dayTotals = useMemo(() => {
     if (hasFilters || !dashboardData) return undefined
@@ -141,7 +153,7 @@ export default function Home() {
     setSearchInput('')
   }
 
-  const uploadStatement = async (file: File) => {
+  const uploadStatement = async (file: File, mode: 'new' | 'append') => {
     setUploading(true)
     setUploadError('')
     setMessage('')
@@ -150,7 +162,14 @@ export default function Home() {
       setLastUpload({ statementId: result.statement_id, bank: result.bank })
       setShowUploader(false)
       setShowHome(false)
-      selectStatement('')
+      if (mode === 'new') {
+        setAnalysisStatementIds([result.statement_id])
+        selectStatement(result.statement_id)
+      } else {
+        const currentIds = analysisStatementIds ?? statements.map((statement) => statement.id)
+        setAnalysisStatementIds(Array.from(new Set([...currentIds, result.statement_id])))
+        selectStatement('')
+      }
       setDataVersion((value) => value + 1)
     } catch (reason) {
       setUploadError(errorText(reason, 'Не удалось обработать выписку'))
@@ -166,6 +185,7 @@ export default function Home() {
     try {
       const result = await apiClient.delete_session_data()
       setLastUpload(null)
+      setAnalysisStatementIds(null)
       selectStatement('')
       setDataVersion((value) => value + 1)
       setMessage(`${result.message}. Удалено выписок: ${result.deleted_statements}.`)
@@ -177,9 +197,14 @@ export default function Home() {
   }
 
   const hasData = statements.length > 0
-  const selectedStatement = statements.find((statement) => statement.id === selectedStatementId)
-  const onlyStatement = statements.length === 1 ? statements[0] : undefined
-  const scopeName = selectedStatement?.filename ?? onlyStatement?.filename ?? 'все выписки'
+  const analysisStatements = analysisStatementIds === null
+    ? statements
+    : statements.filter((statement) => analysisStatementIds.includes(statement.id))
+  const selectedStatement = analysisStatements.find((statement) => statement.id === selectedStatementId)
+  const onlyStatement = analysisStatements.length === 1 ? analysisStatements[0] : undefined
+  const analysisCount = analysisStatementIds?.length ?? statements.length
+  const combinedName = `${analysisCount} ${pluralize(analysisCount, 'выписка', 'выписки', 'выписок')} вместе`
+  const scopeName = selectedStatement?.filename ?? onlyStatement?.filename ?? combinedName
   const bank = lastUpload && lastUpload.statementId === (selectedStatement ?? onlyStatement)?.id ? lastUpload.bank : ''
   const history = dashboardData?.daily_history ?? []
   const period = history.length ? formatPeriod(history[0].date, history[history.length - 1].date) : ''
@@ -223,17 +248,17 @@ export default function Home() {
 
         {!overviewLoaded && <p className="loading-line" role="status">Загружаем…</p>}
 
-        {overviewLoaded && (showHome || !hasData) && !overviewError && <Welcome onUpload={uploadStatement} uploading={uploading} />}
+        {overviewLoaded && (showHome || !hasData) && !overviewError && <Welcome onUpload={(file) => uploadStatement(file, 'new')} uploading={uploading} />}
 
         {hasData && !showHome && (
           <>
             {showUploader && (
               <div className="uploader-strip">
-                <FileUpload onUpload={uploadStatement} uploading={uploading} />
+                <FileUpload onUpload={(file) => uploadStatement(file, 'append')} uploading={uploading} />
               </div>
             )}
 
-            {statements.length > 1 && (
+            {analysisStatements.length > 1 && (
               <div className="uploader-strip">
                 <select
                   aria-label="Выписка для анализа"
@@ -242,14 +267,14 @@ export default function Home() {
                   onChange={(event) => selectStatement(event.target.value)}
                 >
                   <option value="">Все выписки вместе</option>
-                  {statements.map((statement) => <option key={statement.id} value={statement.id}>{statement.filename}</option>)}
+                  {analysisStatements.map((statement) => <option key={statement.id} value={statement.id}>{statement.filename}</option>)}
                 </select>
               </div>
             )}
 
             {dashboardData && <Dashboard data={dashboardData} meta={meta} onAddStatement={() => setShowUploader(true)} />}
 
-            <FinancialAdvisor statementId={statementId} hasTransactions={allTransactionsCount > 0} dataVersion={dataVersion} />
+            <FinancialAdvisor statementId={statementId} statementIds={statementIds} hasTransactions={allTransactionsCount > 0} dataVersion={dataVersion} />
 
             <section className="section" aria-labelledby="transactions-title">
               <div className="section-title">

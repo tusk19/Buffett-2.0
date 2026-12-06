@@ -46,6 +46,7 @@ interface QueryParams {
   limit?: number
   page?: number
   statement_id?: string
+  statement_ids?: string[]
   search?: string
   category?: string
 }
@@ -55,6 +56,7 @@ function queryString(params: QueryParams): string {
   if (params.limit) query.set('limit', String(params.limit))
   if (params.page) query.set('page', String(params.page))
   if (params.statement_id) query.set('statement_id', params.statement_id)
+  params.statement_ids?.forEach((id) => query.append('statement_ids', id))
   if (params.search) query.set('search', params.search)
   if (params.category) query.set('category', params.category)
   const value = query.toString()
@@ -65,7 +67,7 @@ export const apiClient = {
   list_transactions: (params: QueryParams = {}, signal?: AbortSignal) =>
     request<TransactionListResponse>(`/transactions${queryString(params)}`, { signal }),
 
-  get_dashboard_data: (params: { statement_id?: string } = {}, signal?: AbortSignal) =>
+  get_dashboard_data: (params: QueryParams = {}, signal?: AbortSignal) =>
     request<AnalyticsResponse>(`/dashboard-data${queryString(params)}`, { signal }),
 
   list_statements: (signal?: AbortSignal) =>
@@ -77,8 +79,8 @@ export const apiClient = {
     return request<UploadResponse>('/upload-statement', { method: 'POST', body: form })
   },
 
-  generate_insights: (statementId?: string, signal?: AbortSignal) =>
-    request<InsightsResponse>(`/generate-insights${queryString({ statement_id: statementId })}`, { method: 'POST', signal }),
+  generate_insights: (statementId?: string, signal?: AbortSignal, statementIds?: string[]) =>
+    request<InsightsResponse>(`/generate-insights${queryString({ statement_id: statementId, statement_ids: statementIds })}`, { method: 'POST', signal }),
 
   get_macro_indicators: (signal?: AbortSignal) =>
     request<MacroIndicators>('/macro-indicators', { signal }),

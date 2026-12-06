@@ -5,6 +5,7 @@ import { MacroIndicators } from './MacroIndicators'
 
 interface Props {
   statementId?: string
+  statementIds?: string[]
   hasTransactions: boolean
   dataVersion: number
 }
@@ -29,7 +30,7 @@ function TipRow({ tip }: { tip: Tip }) {
   )
 }
 
-export function FinancialAdvisor({ statementId, hasTransactions, dataVersion }: Props) {
+export function FinancialAdvisor({ statementId, statementIds, hasTransactions, dataVersion }: Props) {
   const [insights, setInsights] = useState<InsightsResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -42,7 +43,10 @@ export function FinancialAdvisor({ statementId, hasTransactions, dataVersion }: 
 
     const controller = new AbortController()
     setLoading(true)
-    apiClient.generate_insights(statementId, controller.signal)
+    const request = statementIds?.length
+      ? apiClient.generate_insights(statementId, controller.signal, statementIds)
+      : apiClient.generate_insights(statementId, controller.signal)
+    request
       .then((result) => {
         if (!controller.signal.aborted) setInsights(result)
       })
@@ -54,7 +58,7 @@ export function FinancialAdvisor({ statementId, hasTransactions, dataVersion }: 
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [statementId, hasTransactions, dataVersion, attempt])
+  }, [statementId, statementIds, hasTransactions, dataVersion, attempt])
 
   return (
     <section className="section" aria-labelledby="advisor-title">

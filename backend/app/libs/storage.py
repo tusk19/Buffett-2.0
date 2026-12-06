@@ -104,6 +104,19 @@ def get_transactions_for_statement(statement_id: UUID, session_id: str = "local"
     return [_transaction_from_row(row) for row in rows]
 
 
+def get_transactions_for_statements(statement_ids: list[UUID], session_id: str = "local") -> list[dict[str, Any]]:
+    unique_ids = list(dict.fromkeys(str(statement_id) for statement_id in statement_ids))
+    if not unique_ids:
+        return []
+    placeholders = ",".join("?" for _ in unique_ids)
+    with _connect() as connection:
+        rows = connection.execute(
+            f"SELECT * FROM transactions WHERE statement_id IN ({placeholders}) AND session_id = ? ORDER BY transaction_date DESC",
+            (*unique_ids, session_id),
+        ).fetchall()
+    return [_transaction_from_row(row) for row in rows]
+
+
 def get_all_transactions(session_id: str = "local") -> list[dict[str, Any]]:
     with _connect() as connection:
         rows = connection.execute(
