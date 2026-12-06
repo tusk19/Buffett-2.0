@@ -85,6 +85,7 @@ a {
 
 .button:focus-visible,
 .link-button:focus-visible,
+.statement-add:focus-visible,
 .field:focus-visible,
 .file-label:focus-within {
   outline: 2px solid var(--accent);
@@ -276,10 +277,34 @@ a {
   border-bottom: 1px solid var(--ink);
 }
 
-.statement-meta {
+.statement-source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin: 0 0 20px;
+}
+
+.statement-meta {
+  margin: 0;
   color: var(--muted);
   font-size: 14px;
+}
+
+.statement-add {
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.statement-add:hover {
+  border-color: var(--ink);
 }
 
 .statement-meta b {
@@ -711,6 +736,12 @@ a {
 
   .statement-head {
     padding-top: 32px;
+  }
+
+  .statement-source {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .ledger {

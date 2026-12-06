@@ -6,12 +6,13 @@ import { Summary } from './Summary'
 interface Props {
   data: AnalyticsResponse
   meta: string
+  onAddStatement?: () => void
 }
 
-export function Dashboard({ data, meta }: Props) {
+export function Dashboard({ data, meta, onAddStatement }: Props) {
   return (
     <>
-      <Summary data={data} meta={meta} />
+      <Summary data={data} meta={meta} onAddStatement={onAddStatement} />
       <Categories categories={data.category_breakdown} />
       <SpendingCalendar history={data.daily_history} />
     </>

@@ -80,6 +80,18 @@ test('loaded statement shows summary, period and operations', async () => {
 })
 
 
+test('statement header button opens upload for another bank', async () => {
+  render(<Home />)
+  await screen.findByText('ПЯТЕРОЧКА')
+
+  const addButton = screen.getByRole('button', { name: 'Добавить ещё выписку' })
+  expect(document.querySelector('.statement-head')).toContainElement(addButton)
+  fireEvent.click(addButton)
+
+  expect(screen.getByLabelText('Выберите PDF-файл')).toBeInTheDocument()
+})
+
+
 test('home button returns to upload screen without deleting statements', async () => {
   render(<Home />)
   await screen.findByText('ПЯТЕРОЧКА')
