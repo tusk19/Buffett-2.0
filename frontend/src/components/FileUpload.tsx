@@ -68,7 +68,7 @@ export function FileUpload({ onUpload, uploading }: Props) {
       ) : (
         <>
           <p className="drop-title">Перетащите выписку сюда</p>
-          <p className="drop-note">PDF до 10 МБ: Сбербанк, Т-Банк или ВТБ</p>
+          <p className="drop-note">PDF до 10 МБ: Сбербанк, Т-Банк, ВТБ и другие банки</p>
           <label className="file-label">
             <span className="button">Выбрать файл</span>
             <input
