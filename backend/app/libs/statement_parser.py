@@ -65,15 +65,44 @@ def signed_expense_by_default(raw: str) -> float:
 
 HEADER_LINES = 40
 
+# Названия банков ищутся только в шапке — до первой операции. Иначе операция
+# «Банковский перевод. ПАО Сбербанк» в выписке Т-Банка выдаёт её за сбербанковскую.
+BANK_NAMES = (
+    (VTB, ("Банк ВТБ (ПАО)",)),
+    (SBER, ("ПАО Сбербанк",)),
+    (TBANK, ("T-BANK", "T-Банк", "Т-Банк", "ТБанк", "Тинькофф", "TINKOFF")),
+    ("Альфа-Банк", ("АЛЬФА-БАНК", "Альфа-Банк", "ALFA-BANK")),
+    ("Газпромбанк", ("Газпромбанк", "GAZPROMBANK")),
+    ("Райффайзенбанк", ("Райффайзенбанк", "Raiffeisenbank")),
+    ("Озон Банк", ("Озон Банк", "Ozon Банк", "OZON Банк")),
+    ("Яндекс Банк", ("Яндекс Банк", "Яндекс Пэй")),
+    ("Совкомбанк", ("Совкомбанк",)),
+    ("Почта Банк", ("Почта Банк",)),
+    ("Россельхозбанк", ("Россельхозбанк",)),
+    ("МТС Банк", ("МТС Банк", "МТС-Банк")),
+    ("ПСБ", ("Промсвязьбанк",)),
+    ("Росбанк", ("Росбанк",)),
+)
+# Если названия банка в шапке нет, банк угадывается по устройству выписки.
+FORMAT_HINTS = (
+    (SBER, ("КАТЕГОРИЯ", "Расшифровка операций")),
+    (TBANK, ("Выписка по договору",)),
+)
+
+
+def header_of(lines: list[str]) -> list[str]:
+    for index, line in enumerate(lines):
+        if parse_generic_row(line) is not None:
+            return lines[:index]
+    return lines[:HEADER_LINES]
+
 
 def detect_bank_in_header(lines: list[str]) -> str:
-    text = "\n".join(lines[:HEADER_LINES])
-    if "Банк ВТБ (ПАО)" in text:
-        return VTB
-    if "КАТЕГОРИЯ" in text or "Расшифровка операций" in text or "ПАО Сбербанк" in text:
-        return SBER
-    if "T-BANK" in text or "T-Банк" in text or "Т-Банк" in text or "Выписка по договору" in text:
-        return TBANK
+    text = "\n".join(header_of(lines))
+    for markers_by_bank in (BANK_NAMES, FORMAT_HINTS):
+        for bank, markers in markers_by_bank:
+            if any(marker in text for marker in markers):
+                return bank
     return UNKNOWN
 
 
@@ -174,6 +203,109 @@ def parse_vtb_lines(lines: list[str]) -> list[dict[str, Any]]:
     return transactions
 
 
+# Универсальный разбор для выписок незнакомого формата: строка операции начинается
+# с даты, дальше описание и сумма с копейками; описание может продолжаться на следующих строках.
+DATE = r"\d{2}[./]\d{2}[./](?:\d{4}|\d{2})(?!\d)"
+GENERIC_ROW = re.compile(
+    rf"^(?P<date>{DATE})(?:[,\s]+(?P<time>\d{{2}}:\d{{2}})(?::\d{{2}})?)?"
+    rf"(?:\s+{DATE}(?:\s+\d{{2}}:\d{{2}}(?::\d{{2}})?)?)?"
+    r"\s+(?P<rest>.+)$"
+)
+GENERIC_AMOUNT = re.compile(
+    r"(?<![\w.,№#])(?P<sign>[+\-−–]\s?)?"
+    r"(?P<number>\d{1,3}(?:[   ]\d{3})+[.,]\d{2}|\d+[.,]\d{2})(?![.,]?\d)"
+    r"(?:\s?(?P<currency>₽|RUB|RUR|руб\.?|р\.|USD|EUR|CNY|\$|€|¥))?"
+)
+RUBLES = {"₽", "RUB", "RUR", "руб", "руб.", "р."}
+LEADING_CODE = re.compile(r"^\d{4,}\s+")
+LEADING_DATE = re.compile(rf"^{DATE}(?:[,\s]+\d{{2}}:\d{{2}}(?::\d{{2}})?)?\s*")
+SUMMARY_WORDS = ("остаток", "баланс", "итого", "оборот", "всего", "сальдо")
+GENERIC_SERVICE_LINES = (
+    "Страница", "стр.", "Дата", "Итого", "Баланс", "Остаток", "Всего", "Выписка",
+    "Сумма", "Продолжение", "Подпись", "Описание операции",
+)
+INCOME_WORDS = (
+    "пополнение", "зачисление", "поступление", "возврат", "кэшбэк", "кешбэк", "cashback",
+    "зарплат", "аванс", "перевод от", "перевод с ", "входящий", "проценты", "капитализац",
+)
+MAX_CONTINUATION_LINES = 2
+
+
+def parse_generic_row(line: str) -> dict[str, Any] | None:
+    match = GENERIC_ROW.match(line.strip())
+    if not match:
+        return None
+    rest = match.group("rest")
+    amounts = list(GENERIC_AMOUNT.finditer(rest))
+    if not amounts:
+        return None
+
+    in_rubles = [item for item in amounts if (item.group("currency") or "") in RUBLES]
+    amount = in_rubles[0] if in_rubles else amounts[0]
+    description = f"{rest[:amounts[0].start()]} {rest[amounts[-1].end():]}"
+    description = LEADING_CODE.sub("", " ".join(description.split()))
+    if any(word in description.casefold() for word in SUMMARY_WORDS):
+        return None
+
+    balance = None
+    if len(amounts) == 2 and amount is amounts[0] and not amounts[1].group("sign"):
+        same_currency = (amounts[0].group("currency") or "₽") in RUBLES and (amounts[1].group("currency") or "₽") in RUBLES
+        if same_currency and amounts[0].group("number") != amounts[1].group("number"):
+            balance = parse_money(amounts[1].group("number"))
+
+    sign = (amount.group("sign") or "").strip()
+    return {
+        "transaction_date": datetime.strptime(
+            f"{full_year_date(match.group('date').replace('/', '.'))} {match.group('time') or '00:00'}",
+            "%d.%m.%Y %H:%M",
+        ),
+        "amount": parse_money(amount.group("number")),
+        "sign": "+" if sign == "+" else "-" if sign else "",
+        "balance": balance,
+        "category": "other",
+        "description": description,
+    }
+
+
+def parse_generic_lines(lines: list[str]) -> list[dict[str, Any]]:
+    transactions = []
+    current = None
+    continuation = 0
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        row = parse_generic_row(line)
+        if row:
+            current, continuation = row, 0
+            transactions.append(current)
+            continue
+        if not current or continuation >= MAX_CONTINUATION_LINES:
+            continue
+        if any(marker in line for marker in GENERIC_SERVICE_LINES):
+            continuation = MAX_CONTINUATION_LINES
+            continue
+        append_description(current, LEADING_DATE.sub("", line))
+        continuation += 1
+
+    # Знак суммы: если он напечатан — берём его. Если банк ставит «+» только у поступлений,
+    # суммы без знака — расходы, если «−» только у расходов — поступления. Иначе решают слова.
+    signs = {item["sign"] for item in transactions}
+    for item in transactions:
+        sign = item.pop("sign")
+        if not sign:
+            if "+" in signs and "-" not in signs:
+                sign = "-"
+            elif "-" in signs and "+" not in signs:
+                sign = "+"
+            else:
+                text = item["description"].casefold()
+                sign = "+" if any(word in text for word in INCOME_WORDS) else "-"
+        if sign == "-":
+            item["amount"] = -item["amount"]
+    return transactions
+
+
 PARSERS = {
     SBER: parse_sber_lines,
     TBANK: parse_tbank_lines,
@@ -197,13 +329,16 @@ class MultiBankStatementParser:
     def parse_with_bank(self, pdf_bytes: bytes) -> tuple[str, list[dict[str, Any]]]:
         lines = read_pdf_lines(pdf_bytes)
         bank = detect_bank_in_header(lines)
-        if bank in PARSERS:
-            return bank, with_budget_categories(PARSERS[bank](lines))
-        for candidate in (SBER, TBANK, VTB):
+        generic = parse_generic_lines(lines)
+        # Сначала разбор под банк из шапки, потом под остальные известные форматы.
+        # Формат подходит, если нашёл не меньше операций, чем универсальный разбор:
+        # так строки, которые точный формат не понял, не теряются молча.
+        candidates = sorted(PARSERS, key=lambda candidate: candidate != bank)
+        for candidate in candidates:
             transactions = PARSERS[candidate](lines)
-            if transactions:
-                return UNKNOWN, with_budget_categories(transactions)
-        return UNKNOWN, []
+            if transactions and len(transactions) >= len(generic):
+                return bank, with_budget_categories(transactions)
+        return bank, with_budget_categories(generic)
 
 
 class StatementParser(MultiBankStatementParser):
