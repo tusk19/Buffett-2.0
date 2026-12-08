@@ -23,6 +23,8 @@ export function Summary({ data, meta, onAddStatement }: Props) {
   const incomeDays = data.daily_history.filter((entry) => entry.income > 0).length
   const perDay = data.total_expenses / periodDays(data)
   const savingsWidth = Math.min(Math.max(data.savings_rate, 0), 100)
+  const movedOut = data.internal_transfers_out ?? 0
+  const movedIn = data.internal_transfers_in ?? 0
 
   return (
     <>
@@ -64,6 +66,15 @@ export function Summary({ data, meta, onAddStatement }: Props) {
           <div className="ledger-note">синяя отметка — ориентир {SAVINGS_TARGET}%</div>
         </div>
       </div>
+
+      {(movedOut > 0 || movedIn > 0) && (
+        <p className="internal-transfers" data-testid="internal-transfers">
+          Переводы между своими счетами не входят ни в доходы, ни в расходы:{' '}
+          {movedOut > 0 && <>отправлено <span className="num">{formatRoundMoney(movedOut)}</span></>}
+          {movedOut > 0 && movedIn > 0 && ', '}
+          {movedIn > 0 && <>получено <span className="num">{formatRoundMoney(movedIn)}</span></>}
+        </p>
+      )}
     </>
   )
 }
