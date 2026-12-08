@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import date
 from uuid import UUID
+from app.libs.categories import is_internal_transfer
 from app.libs.storage import get_all_transactions, get_transactions_for_statement, get_transactions_for_statements
 from app.session import get_session_id
 from collections import defaultdict
@@ -31,6 +32,9 @@ class AnalyticsResponse(BaseModel):
     savings_rate: float
     category_breakdown: List[CategorySummary]
     daily_history: List[DailySpending]
+    # Переводы между своими счетами: в доходы и расходы не входят, показываются отдельно.
+    internal_transfers_out: float = 0.0
+    internal_transfers_in: float = 0.0
 
 @router.get("/dashboard-data", response_model=AnalyticsResponse)
 async def get_dashboard_data(
@@ -57,6 +61,11 @@ async def get_dashboard_data(
             category_breakdown=[],
             daily_history=[]
         )
+
+    internal = [txn for txn in transactions if is_internal_transfer(txn)]
+    transactions = [txn for txn in transactions if not is_internal_transfer(txn)]
+    internal_out = sum(abs(txn["amount"]) for txn in internal if txn["amount"] < 0)
+    internal_in = sum(txn["amount"] for txn in internal if txn["amount"] > 0)
 
     # Calculate totals
     total_income = sum(txn["amount"] for txn in transactions if txn["amount"] > 0)
@@ -102,5 +111,7 @@ async def get_dashboard_data(
         net_balance=net_balance,
         savings_rate=savings_rate,
         category_breakdown=category_breakdown,
-        daily_history=daily_history
+        daily_history=daily_history,
+        internal_transfers_out=internal_out,
+        internal_transfers_in=internal_in,
     )
