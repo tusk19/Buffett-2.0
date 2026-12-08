@@ -364,6 +364,14 @@ a {
   font-size: 13px;
 }
 
+.internal-transfers {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .rate-track {
   position: relative;
   max-width: 220px;
