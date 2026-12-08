@@ -1,5 +1,15 @@
 GENERIC_CATEGORIES = {"", "other", "прочие", "прочие операции"}
 
+# Переводы между своими счетами — не доход и не расход: деньги просто лежат в другом месте.
+INTERNAL_TRANSFER = "Между своими счетами"
+INTERNAL_TRANSFER_KEYWORDS = (
+    "внутренний перевод", "между своими", "между собственными", "собственных средств",
+    "между счетами", "на свой счет", "на свой счёт", "со своего счета", "со своего счёта",
+    "накопительн", "копилк", "на вклад", "со вклада", "с вклада", "пополнение вклада",
+)
+# Проценты на накопительный счёт или вклад — это доход, а не перевод.
+INTEREST_KEYWORDS = ("процент", "капитализац")
+
 BANK_CATEGORY_ALIASES = {
     "рестораны и кафе": "Кафе и рестораны",
     "фастфуд": "Кафе и рестораны",
@@ -47,14 +57,24 @@ CATEGORY_KEYWORDS = {
         "кино", "steam", "netflix", "spotify", "okko", "кинопоиск", "kinopoisk", "яндекс плюс",
         "*plus", "ivi", "подписк",
     ),
-    "Кэшбэк и проценты": ("кэшбэк", "кешбэк", "cashback", "проценты на остаток", "капитализац"),
+    "Кэшбэк и проценты": (
+        "кэшбэк", "кешбэк", "cashback", "проценты на", "проценты по", "начисление процент",
+        "выплата процент", "капитализац",
+    ),
     "Комиссии банка": ("плата за оповещения", "комиссия банка", "плата за обслуживание", "sms-информ"),
     "Переводы": ("перевод", "сбп", "система быстрых платежей", "пополнение"),
 }
 
 
+def is_internal_transfer(transaction: dict) -> bool:
+    return transaction.get("category") == INTERNAL_TRANSFER
+
+
 def categorize(category: str | None, description: str | None) -> str:
     current = " ".join((category or "").split())
+    text = f"{current} {description or ''}".casefold()
+    if any(word in text for word in INTERNAL_TRANSFER_KEYWORDS) and not any(word in text for word in INTEREST_KEYWORDS):
+        return INTERNAL_TRANSFER
     if current.casefold() in BANK_CATEGORY_ALIASES:
         return BANK_CATEGORY_ALIASES[current.casefold()]
     if current.casefold() not in GENERIC_CATEGORIES:
