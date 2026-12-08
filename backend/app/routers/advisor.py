@@ -47,4 +47,11 @@ def generate_insights(
         transactions = get_all_transactions(session_id)
     if not transactions:
         raise HTTPException(status_code=400, detail="Сначала загрузите выписку с операциями")
-    return generate_rule_based_insights(transactions, try_get_macro_indicators())
+    macro = try_get_macro_indicators()
+    try:
+        return generate_rule_based_insights(transactions, macro)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="В выписке только переводы между своими счетами — доходов и расходов для советов нет",
+        )
