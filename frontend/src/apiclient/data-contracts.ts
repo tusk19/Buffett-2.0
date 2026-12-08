@@ -27,6 +27,8 @@ export interface AnalyticsResponse {
   savings_rate: number
   category_breakdown: CategoryBreakdown[]
   daily_history: DailyHistoryEntry[]
+  internal_transfers_out?: number
+  internal_transfers_in?: number
 }
 
 export interface Statement {
