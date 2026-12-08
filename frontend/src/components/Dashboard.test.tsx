@@ -35,6 +35,18 @@ test('summary leads with the balance and explains the period', () => {
 })
 
 
+test('transfers between own accounts are shown apart from income and expenses', () => {
+  const { rerender } = render(<Dashboard data={data} meta="" />)
+  expect(screen.queryByTestId('internal-transfers')).not.toBeInTheDocument()
+
+  rerender(<Dashboard data={{ ...data, internal_transfers_out: 28_750, internal_transfers_in: 0 }} meta="" />)
+  const note = screen.getByTestId('internal-transfers')
+  expect(note).toHaveTextContent(/не входят ни в доходы, ни в расходы/)
+  expect(note).toHaveTextContent(/отправлено 28\s750\s₽/)
+  expect(note).not.toHaveTextContent('получено')
+})
+
+
 test('categories are sorted from largest to smallest', () => {
   render(<Dashboard data={data} meta="" />)
 
