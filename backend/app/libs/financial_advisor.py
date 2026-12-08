@@ -2,6 +2,8 @@ import re
 from collections import defaultdict
 from typing import Any
 
+from app.libs.categories import is_internal_transfer
+
 
 SMALL_PURCHASE_LIMIT = 500
 SUBSCRIPTION_KEYWORDS = (
@@ -171,6 +173,8 @@ def generate_rule_based_insights(
     transactions: list[dict[str, Any]],
     macro: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    internal = [tx for tx in transactions if is_internal_transfer(tx)]
+    transactions = [tx for tx in transactions if not is_internal_transfer(tx)]
     if not transactions:
         raise ValueError("Нет операций для анализа")
 
@@ -191,6 +195,13 @@ def generate_rule_based_insights(
         f"За {days} дн. доходы — {money(income)}, расходы — {money(expenses)}, остаток — {money(balance)}.",
         f"Норма сбережений — {percent(savings_rate)}%: такая доля доходов осталась после расходов.",
     ]
+    if internal:
+        moved = sum(abs(float(tx["amount"])) for tx in internal if tx["amount"] < 0)
+        returned = sum(float(tx["amount"]) for tx in internal if tx["amount"] > 0)
+        parts = [f"отправлено {money(moved)}"] * (moved > 0) + [f"получено {money(returned)}"] * (returned > 0)
+        observations.append(
+            "Переводы между своими счетами не считаются ни доходом, ни расходом: " + ", ".join(parts) + "."
+        )
     if balance < 0:
         observations.append(f"Расходы превышают доходы на {money(abs(balance))}; бюджет за период ушёл в минус.")
     if top_categories:
