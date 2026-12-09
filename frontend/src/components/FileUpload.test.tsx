@@ -1,6 +1,12 @@
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { FileUpload } from './FileUpload'
+
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'clipboard')
+  vi.unstubAllGlobals()
+})
 
 
 test('file upload rejects a non-PDF with a visible Russian error', () => {
@@ -51,4 +57,52 @@ test('file upload accepts one valid PDF', () => {
   fireEvent.change(screen.getByLabelText('Выберите PDF-файл'), { target: { files: [file] } })
 
   expect(onUpload).toHaveBeenCalledWith(file)
+})
+
+
+test('clipboard button reports when there is no PDF to insert', async () => {
+  const onUpload = vi.fn()
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { read: vi.fn().mockResolvedValue([]) },
+  })
+  render(<FileUpload onUpload={onUpload} uploading={false} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Вставить PDF' }))
+
+  await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('В буфере нет PDF'))
+  expect(onUpload).not.toHaveBeenCalled()
+})
+
+
+test.each(['application/pdf', 'com.adobe.pdf'])('clipboard button reads PDF clipboard type %s', async (clipboardType) => {
+  const onUpload = vi.fn()
+  const pdf = new Blob(['%PDF'], { type: clipboardType })
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { read: vi.fn().mockResolvedValue([{ types: [clipboardType], getType: vi.fn().mockResolvedValue(pdf) }]) },
+  })
+  render(<FileUpload onUpload={onUpload} uploading={false} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Вставить PDF' }))
+
+  await vi.waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1))
+  expect(onUpload.mock.calls[0][0]).toBeInstanceOf(File)
+  expect(onUpload.mock.calls[0][0].name).toMatch(/^vypiska-iz-bufera-\d+\.pdf$/)
+  expect(onUpload.mock.calls[0][0].type).toBe('application/pdf')
+})
+
+
+test('clipboard button rejects non-PDF content', async () => {
+  const onUpload = vi.fn()
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { read: vi.fn().mockResolvedValue([{ types: ['text/plain'], getType: vi.fn() }]) },
+  })
+  render(<FileUpload onUpload={onUpload} uploading={false} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Вставить PDF' }))
+
+  await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('В буфере нет PDF'))
+  expect(onUpload).not.toHaveBeenCalled()
 })
