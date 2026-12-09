@@ -214,7 +214,7 @@ export default function Home() {
   return (
     <>
       <header className="page topbar">
-        <div className="wordmark">Баффет <span>/ разбор выписки</span></div>
+        <div className="wordmark">Баффет 2.0 <span>/ разбор выписки</span></div>
         {hasData && (
           <div className="topbar-actions">
             <button
