@@ -257,6 +257,22 @@ a {
   display: inline-flex;
 }
 
+.upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.clipboard-button {
+  border: 1px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+}
+
+.clipboard-button:disabled {
+  opacity: 0.6;
+}
+
 .examples {
   margin-top: 18px;
   color: var(--muted);
