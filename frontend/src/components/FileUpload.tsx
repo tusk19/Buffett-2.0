@@ -19,9 +19,25 @@ async function loadDemoStatement(filename: string): Promise<File> {
   return new File([await response.blob()], filename, { type: 'application/pdf' })
 }
 
+const PDF_CLIPBOARD_TYPES = ['application/pdf', 'com.adobe.pdf', 'public.pdf']
+
+async function readClipboardPdf(): Promise<File | null> {
+  const items = await navigator.clipboard.read()
+  const files: File[] = []
+  for (const item of items) {
+    const type = item.types.find((candidate) => PDF_CLIPBOARD_TYPES.includes(candidate.toLowerCase().replace(/^web /, '')))
+    if (!type) continue
+    const blob = await item.getType(type)
+    files.push(new File([blob], `vypiska-iz-bufera-${Date.now()}.pdf`, { type: 'application/pdf' }))
+  }
+  if (files.length > 1) throw new Error('Скопируйте один PDF за раз')
+  return files[0] ?? null
+}
+
 export function FileUpload({ onUpload, uploading }: Props) {
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
+  const [readingClipboard, setReadingClipboard] = useState(false)
 
   const selectFile = (file: File | undefined) => {
     if (!file || uploading) return
@@ -55,6 +71,30 @@ export function FileUpload({ onUpload, uploading }: Props) {
     selectFile(files[0])
   }
 
+  const pastePdf = async () => {
+    if (uploading || readingClipboard) return
+    if (!navigator.clipboard?.read) {
+      setError('Эта версия браузера не поддерживает вставку PDF кнопкой. Обновите браузер и повторите.')
+      return
+    }
+    setReadingClipboard(true)
+    setError('')
+    try {
+      const file = await readClipboardPdf()
+      if (!file) {
+        setError('В буфере нет PDF. Скопируйте выписку и нажмите кнопку ещё раз.')
+        return
+      }
+      selectFile(file)
+    } catch (reason) {
+      setError(reason instanceof Error && reason.message === 'Скопируйте один PDF за раз'
+        ? reason.message
+        : 'Не удалось вставить PDF. Скопируйте выписку ещё раз и разрешите доступ к буферу обмена.')
+    } finally {
+      setReadingClipboard(false)
+    }
+  }
+
   return (
     <div
       className={`drop ${dragging ? 'dragging' : ''}`}
@@ -69,20 +109,25 @@ export function FileUpload({ onUpload, uploading }: Props) {
         <>
           <p className="drop-title">Перетащите выписку сюда</p>
           <p className="drop-note">PDF до 10 МБ: Сбербанк, Т-Банк, ВТБ и другие банки</p>
-          <label className="file-label">
-            <span className="button">Выбрать файл</span>
-            <input
-              aria-label="Выберите PDF-файл"
-              type="file"
-              accept=".pdf,application/pdf"
-              className="sr-only"
-              disabled={uploading}
-              onChange={(event) => {
-                selectFile(event.target.files?.[0])
-                event.target.value = ''
-              }}
-            />
-          </label>
+          <div className="upload-actions">
+            <label className="file-label">
+              <span className="button">Выбрать файл</span>
+              <input
+                aria-label="Выберите PDF-файл"
+                type="file"
+                accept=".pdf,application/pdf"
+                className="sr-only"
+                disabled={uploading}
+                onChange={(event) => {
+                  selectFile(event.target.files?.[0])
+                  event.target.value = ''
+                }}
+              />
+            </label>
+            <button type="button" className="button clipboard-button" onClick={pastePdf} disabled={readingClipboard}>
+              {readingClipboard ? 'Читаем буфер…' : 'Вставить PDF'}
+            </button>
+          </div>
           <div className="examples">
             Нет выписки — откройте пример:
             {DEMO_STATEMENTS.map(({ bank, file }) => (
