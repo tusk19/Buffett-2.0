@@ -125,7 +125,7 @@ export function FileUpload({ onUpload, uploading }: Props) {
               />
             </label>
             <button type="button" className="button clipboard-button" onClick={pastePdf} disabled={readingClipboard}>
-              {readingClipboard ? 'Читаем буфер…' : 'Вставить PDF'}
+              {readingClipboard ? 'Читаем буфер…' : 'Вставить из буфера'}
             </button>
           </div>
           <div className="examples">
