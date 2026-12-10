@@ -68,7 +68,7 @@ test('clipboard button reports when there is no PDF to insert', async () => {
   })
   render(<FileUpload onUpload={onUpload} uploading={false} />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Вставить PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Вставить из буфера' }))
 
   await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('В буфере нет PDF'))
   expect(onUpload).not.toHaveBeenCalled()
@@ -84,7 +84,7 @@ test.each(['application/pdf', 'com.adobe.pdf'])('clipboard button reads PDF clip
   })
   render(<FileUpload onUpload={onUpload} uploading={false} />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Вставить PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Вставить из буфера' }))
 
   await vi.waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1))
   expect(onUpload.mock.calls[0][0]).toBeInstanceOf(File)
@@ -101,7 +101,7 @@ test('clipboard button rejects non-PDF content', async () => {
   })
   render(<FileUpload onUpload={onUpload} uploading={false} />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Вставить PDF' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Вставить из буфера' }))
 
   await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('В буфере нет PDF'))
   expect(onUpload).not.toHaveBeenCalled()
