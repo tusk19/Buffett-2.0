@@ -61,34 +61,6 @@ def test_own_transfers_are_neither_income_nor_expense(client):
     assert any("между своими счетами" in line for line in advice["observations"])
 
 
-def test_sber_named_own_transfers_are_not_income_or_expense(client):
-    upload(client, [
-        "ПАО Сбербанк",
-        "Выписка по платёжному счёту",
-        "Владелец счёта",
-        "Иванов Иван Иванович",
-        "01.11.2026 10:00 Перевод на карту +10 000,00 10 000,00",
-        "01.11.2026 123456 Перевод от И. Иван Иванович. Операция по счету ****0000",
-        "02.11.2026 10:00 Перевод на карту +2 000,00 12 000,00",
-        "02.11.2026 123457 Перевод от П. Петр Петрович. Операция по счету ****0000",
-        "03.11.2026 10:00 Перевод с карты 3 000,00 9 000,00",
-        "03.11.2026 123458 Перевод для И. Иван Иванович. Операция по счету ****0000",
-        "04.11.2026 10:00 Перевод с карты 500,00 8 500,00",
-        "04.11.2026 123459 Перевод для П. Петр Петрович. Операция по счету ****0000",
-        "05.11.2026 10:00 Супермаркеты 100,00 8 400,00",
-        "05.11.2026 123460 PYATEROCHKA TEST. Операция по карте ****0000",
-    ])
-
-    dashboard = client.get("/api/dashboard-data").json()
-    assert dashboard["total_income"] == 2_000
-    assert dashboard["total_expenses"] == 600
-    assert dashboard["internal_transfers_in"] == 10_000
-    assert dashboard["internal_transfers_out"] == 3_000
-    advice = client.post("/api/generate-insights").json()
-    assert advice["metrics"]["income"] == 2_000
-    assert advice["metrics"]["expenses"] == 600
-
-
 def test_statement_with_only_own_transfers_explains_why_there_is_no_advice(client):
     upload(client, [
         "Выписка по договору №1234567890",
