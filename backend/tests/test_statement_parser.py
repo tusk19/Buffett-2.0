@@ -78,6 +78,33 @@ def test_sber_statement_mentioning_vtb_is_still_sber():
     assert transactions[0]["amount"] == -500
 
 
+def test_sber_modern_statement_preserves_bank_categories_and_descriptions():
+    from conftest import make_pdf
+
+    pdf = make_pdf([
+        "ПАО Сбербанк",
+        "Выписка по платёжному счёту",
+        "Владелец счёта Иванов Иван Иванович",
+        "01.11.2026 10:00 Образование 81 354,00 9 182,84",
+        "01.11.2026 123456 UMSCHOOL.NET KAZAN RUS. Операция по карте ****0000",
+        "01.11.2026 11:00 Перевод на карту +10 000,00 19 182,84",
+        "01.11.2026 123457 Перевод от П. Петр Петрович. Операция по счету ****0000",
+        "Страница 1 из 1",
+    ])
+
+    bank, transactions = StatementParser().parse_with_bank(pdf)
+
+    assert bank == "Сбербанк"
+    assert len(transactions) == 2
+    assert transactions[0]["amount"] == -81_354
+    assert transactions[0]["balance"] == 9_182.84
+    assert transactions[0]["category"] == "Образование"
+    assert transactions[0]["description"] == "UMSCHOOL.NET KAZAN RUS. Операция по карте ****0000"
+    assert transactions[1]["amount"] == 10_000
+    assert transactions[1]["category"] == "Переводы"
+    assert transactions[1]["description"] == "Перевод от П. Петр Петрович. Операция по счету ****0000"
+
+
 def test_unknown_document_returns_no_operations():
     from conftest import make_pdf
 
