@@ -5,7 +5,7 @@ from typing import Any
 
 import pdfplumber
 
-from app.libs.categories import categorize
+from app.libs.categories import INTERNAL_TRANSFER, categorize
 
 
 SBER = "Сбербанк"
@@ -19,6 +19,13 @@ SBER_ROW = re.compile(
     r"^(\d{2}\.\d{2}\.\d{4})\s+(\d{2}:\d{2})\s+(\d+)\s+(.*?)\s+"
     r"([+-]?\d[\d\s\.,]*[.,]\d{2})\s+([+-]?\d[\d\s\.,]*[.,]\d{2})$"
 )
+SBER_MODERN_ROW = re.compile(
+    r"^(?P<date>\d{2}\.\d{2}\.\d{4})\s+(?P<time>\d{2}:\d{2})\s+"
+    r"(?P<category>.*?)\s+"
+    r"(?P<amount>[+-]?\d[\d\s ]*,\d{2})\s+"
+    r"(?P<balance>[+-]?\d[\d\s ]*,\d{2})$"
+)
+SBER_DETAIL_ROW = re.compile(r"^\d{2}\.\d{2}\.\d{4}\s+\d+\s+(.*)$")
 SBER_SERVICE_LINES = ("Дата формирования", "ПАО Сбербанк", "Страница")
 
 TBANK_DATE = re.compile(r"\d{2}\.\d{2}\.\d{2,4}")
@@ -110,16 +117,61 @@ def append_description(transaction: dict[str, Any], line: str) -> None:
     transaction["description"] = f"{transaction['description']} {line}".strip()
 
 
+def sber_account_owner(lines: list[str]) -> tuple[str, str, str] | None:
+    for index, raw in enumerate(lines):
+        line = raw.strip()
+        if not line.startswith("Владелец счёта"):
+            continue
+        name = line.removeprefix("Владелец счёта").strip()
+        if not name:
+            following = [item.strip() for item in lines[index + 1:index + 3] if item.strip()]
+            name = following[0] if following else ""
+        parts = name.split()
+        if len(parts) == 3:
+            return parts[0], parts[1], parts[2]
+    return None
+
+
+def is_named_sber_own_transfer(description: str, owner: tuple[str, str, str] | None) -> bool:
+    if not owner:
+        return False
+    match = re.search(
+        r"Перевод\s+(?:от|для)\s+([А-ЯЁ])\.\s+([А-ЯЁа-яё]+)\s+([А-ЯЁа-яё]+)",
+        description,
+    )
+    if not match:
+        return False
+    surname, name, patronymic = owner
+    initial, sender_name, sender_patronymic = match.groups()
+    return (
+        surname.casefold().startswith(initial.casefold())
+        and name.casefold() == sender_name.casefold()
+        and patronymic.casefold() == sender_patronymic.casefold()
+    )
+
+
 def parse_sber_lines(lines: list[str]) -> list[dict[str, Any]]:
     transactions = []
     current = None
+    modern = False
+    owner = sber_account_owner(lines)
     for raw in lines:
         line = raw.strip()
         if not line:
             continue
         match = SBER_ROW.match(line)
-        if match:
-            date_text, time_text, _, category, amount_text, balance_text = match.groups()
+        modern_match = SBER_MODERN_ROW.match(line) if not match else None
+        if match or modern_match:
+            modern = modern_match is not None
+            if modern_match:
+                date_text = modern_match.group("date")
+                time_text = modern_match.group("time")
+                category = modern_match.group("category")
+                amount_text = modern_match.group("amount")
+                balance_text = modern_match.group("balance")
+            else:
+                assert match is not None
+                date_text, time_text, _, category, amount_text, balance_text = match.groups()
             current = {
                 "transaction_date": datetime.strptime(f"{date_text} {time_text}", "%d.%m.%Y %H:%M"),
                 "amount": signed_expense_by_default(amount_text),
@@ -129,7 +181,15 @@ def parse_sber_lines(lines: list[str]) -> list[dict[str, Any]]:
             }
             transactions.append(current)
             continue
-        if current and not any(marker in line for marker in SBER_SERVICE_LINES):
+        if not current:
+            continue
+        if modern:
+            detail = SBER_DETAIL_ROW.match(line)
+            if detail:
+                append_description(current, detail.group(1))
+                if is_named_sber_own_transfer(current["description"], owner):
+                    current["category"] = INTERNAL_TRANSFER
+        elif not any(marker in line for marker in SBER_SERVICE_LINES):
             append_description(current, line)
     return transactions
 
