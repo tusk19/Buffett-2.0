@@ -25,6 +25,11 @@ class DailySpending(BaseModel):
     income: float
     expense: float
 
+class DailyCategorySpending(BaseModel):
+    date: date
+    category: str
+    amount: float
+
 class AnalyticsResponse(BaseModel):
     total_income: float
     total_expenses: float
@@ -32,6 +37,8 @@ class AnalyticsResponse(BaseModel):
     savings_rate: float
     category_breakdown: List[CategorySummary]
     daily_history: List[DailySpending]
+    # Расходы каждого дня по категориям: из них строится график трат.
+    daily_categories: List[DailyCategorySpending] = []
     # Переводы между своими счетами: в доходы и расходы не входят, показываются отдельно.
     internal_transfers_out: float = 0.0
     internal_transfers_in: float = 0.0
@@ -75,10 +82,12 @@ async def get_dashboard_data(
 
     # Category breakdown
     category_totals = defaultdict(float)
+    daily_category_totals = defaultdict(float)
     for txn in transactions:
         if txn["amount"] < 0:  # Only expenses for category breakdown
             category = txn.get("category") or "Прочие операции"
             category_totals[category] += abs(txn["amount"])
+            daily_category_totals[(txn["transaction_date"].date(), category)] += abs(txn["amount"])
 
     total_expense_amount = sum(category_totals.values())
     category_breakdown = []
@@ -112,6 +121,10 @@ async def get_dashboard_data(
         savings_rate=savings_rate,
         category_breakdown=category_breakdown,
         daily_history=daily_history,
+        daily_categories=[
+            DailyCategorySpending(date=day, category=category, amount=amount)
+            for (day, category), amount in sorted(daily_category_totals.items())
+        ],
         internal_transfers_out=internal_out,
         internal_transfers_in=internal_in,
     )

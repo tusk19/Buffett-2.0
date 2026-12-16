@@ -50,6 +50,9 @@ def test_own_transfers_are_neither_income_nor_expense(client):
     assert dashboard["internal_transfers_in"] == 1_000
     assert [item["category"] for item in dashboard["category_breakdown"]] == ["Супермаркеты"]
     assert sum(day["expense"] for day in dashboard["daily_history"]) == 2_000
+    assert dashboard["daily_categories"] == [
+        {"date": "2026-11-03", "category": "Супермаркеты", "amount": 2_000.0},
+    ]
 
     transactions = client.get("/api/transactions").json()
     assert transactions["total"] == 4

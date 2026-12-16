@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app.libs.financial_advisor import generate_rule_based_insights, money
+from app.libs.financial_advisor import generate_rule_based_insights, keep_brackets, money, payment_name
 
 
 MACRO = {
@@ -53,7 +53,7 @@ def test_metrics_and_weekly_limit_use_real_period_length():
     assert "Супермаркеты" in limit["title"]
     assert limit["calculation"] == "28 000 ₽ / 2,0 × 0,9 = 12 600 ₽ в неделю"
     assert limit["figure"] == "12 600 ₽"
-    assert limit["figure_label"] == "в неделю на «Супермаркеты»"
+    assert limit["figure_label"] == "лимит в неделю"
     assert result["source"] == "local_rules"
 
 
@@ -91,16 +91,30 @@ def test_low_savings_rate_suggests_ten_percent():
     assert "10 000 ₽" in savings["text"]
 
 
-def test_inflation_tip_uses_real_return_formula():
+def test_inflation_tip_explains_the_loss_and_real_return():
     result = generate_rule_based_insights([
         tx(100_000, "Переводы"),
         tx(-40_000, "Супермаркеты"),
     ], MACRO)
 
     inflation = tip_of(result, "inflation")
-    assert "(1 + 14,00%) / (1 + 6,35%) − 1 = 7,19%" in inflation["calculation"]
-    assert "13.11.2026" in inflation["calculation"]
+    assert inflation["calculation"] == "60 000 ₽ × (1 − 1 / (1 + 6,35%)) = 3 583 ₽"
+    assert inflation["figure"] == "3 583 ₽"
     assert "3 583 ₽" in inflation["text"]
+    assert "Вклад под 14% обгонит инфляцию примерно на 7,2%" in inflation["text"]
+
+
+def test_deficit_is_not_mixed_with_advice_to_save():
+    result = generate_rule_based_insights([tx(10_000, "Переводы"), tx(-18_000, "Супермаркеты")])
+
+    assert kinds(result)[0] == "deficit"
+    assert "savings" not in kinds(result)
+
+
+def test_good_savings_rate_goes_last():
+    result = generate_rule_based_insights([tx(100_000, "Переводы"), tx(-40_000, "Супермаркеты")], MACRO)
+
+    assert kinds(result)[-1] == "savings"
 
 
 def test_no_inflation_tip_without_central_bank_data_or_savings():
@@ -117,7 +131,7 @@ def test_subscriptions_and_monthly_repeats_are_found():
     ])
 
     subscriptions = tip_of(result, "subscriptions")
-    assert "2" in subscriptions["text"]
+    assert "Фитнес клуб Атлант и Netflix вместе стоят 1 799 ₽ в месяц" in subscriptions["text"]
     assert subscriptions["calculation"] == "1 799 ₽ × 12 = 21 588 ₽ в год"
 
 
@@ -126,6 +140,7 @@ def test_many_small_purchases_are_flagged():
     result = generate_rule_based_insights([tx(30_000, "Переводы"), *purchases, tx(-5_000, "Супермаркеты")])
 
     small = tip_of(result, "small")
+    assert small["text"].startswith("8 покупок дешевле")
     assert small["calculation"] == "2 400 ₽ / 7 400 ₽ × 100% = 32,4%"
 
 
@@ -140,3 +155,14 @@ def test_russian_decimal_separator():
 def test_rejects_empty_input():
     with pytest.raises(ValueError, match="операций"):
         generate_rule_based_insights([])
+
+
+def test_payment_names_keep_abbreviations():
+    assert payment_name("МТС МОБИЛЬНАЯ СВЯЗЬ 4512") == "МТС Мобильная Связь"
+    assert payment_name("ЖКХ МОСКВА") == "ЖКХ Москва"
+    assert payment_name("ОПЛАТА ПО СЧЕТУ") == "Оплата по Счету"
+    assert payment_name("Фитнес клуб Атлант") == "Фитнес клуб Атлант"
+
+
+def test_formula_brackets_are_not_broken_between_lines():
+    assert keep_brackets("a = (b − c) / d") == "a = (b\u00a0−\u00a0c) / d"

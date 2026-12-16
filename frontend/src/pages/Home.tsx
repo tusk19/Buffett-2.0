@@ -1,18 +1,31 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Ref } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import { apiClient } from '../apiclient/apiClient'
 import type { AnalyticsResponse, Statement, Transaction } from '../apiclient/data-contracts'
 import { Dashboard } from '../components/Dashboard'
+import { Donut } from '../components/Donut'
 import { FileUpload } from '../components/FileUpload'
 import { FinancialAdvisor } from '../components/FinancialAdvisor'
 import { TransactionTable } from '../components/TransactionTable'
-import { formatPeriod, pluralize } from '../lib/format'
+import { hasFiles } from '../lib/drag'
+import { formatPeriod, formatRoundMoney, formatShare, pluralize } from '../lib/format'
+import { EMPTY_SESSION, fileFingerprint, loadSession, saveSession } from '../lib/session'
 
 const PAGE_SIZE = 25
 const SEARCH_DELAY_MS = 300
 
-interface LastUpload {
-  statementId: string
-  bank: string
+/** Знак сервиса: то же кольцо трат в трёх цветах категорий. */
+function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 28 28" aria-hidden="true">
+      <g fill="none" strokeWidth="7" transform="rotate(-90 14 14)">
+        <circle cx="14" cy="14" r="10" pathLength="100" stroke="#16a75c" strokeDasharray="44 56" />
+        <circle cx="14" cy="14" r="10" pathLength="100" stroke="#6b2fd6" strokeDasharray="28 72" strokeDashoffset="-48" />
+        <circle cx="14" cy="14" r="10" pathLength="100" stroke="#ee6410" strokeDasharray="16 84" strokeDashoffset="-80" />
+      </g>
+    </svg>
+  )
 }
 
 function errorText(reason: unknown, fallback: string): string {
@@ -23,31 +36,49 @@ function isAbort(reason: unknown): boolean {
   return reason instanceof DOMException && reason.name === 'AbortError'
 }
 
-function Welcome({ onUpload, uploading }: { onUpload: (file: File) => void; uploading: boolean }) {
+// Суммы из демо-выписки ВТБ (public/demo/demo-vtb.pdf): на первом экране виден настоящий разбор.
+const EXAMPLE = [
+  { category: 'Супермаркеты', amount: 18_565.68 },
+  { category: 'Маркетплейсы', amount: 9_895.31 },
+  { category: 'ЖКХ', amount: 6_800 },
+  { category: 'Кафе и рестораны', amount: 4_749.14 },
+  { category: 'Транспорт', amount: 2_844 },
+  { category: 'Развлечения', amount: 848 },
+  { category: 'Связь и интернет', amount: 650 },
+  { category: 'Здоровье', amount: 270.36 },
+]
+const EXAMPLE_TOTAL = EXAMPLE.reduce((sum, item) => sum + item.amount, 0)
+
+function Welcome({ onUpload, uploading, uploadError, headingRef }: { onUpload: (file: File) => void; uploading: boolean; uploadError: string; headingRef: Ref<HTMLHeadingElement> }) {
+  const [hovered, setHovered] = useState<string>()
+  const [picked, setPicked] = useState<string>()
+  const active = hovered ?? picked
+  const shown = EXAMPLE.find((item) => item.category === active)
+
   return (
-    <>
-      <div className="welcome">
-        <div>
-          <h1>Куда ушли деньги за месяц</h1>
-          <p className="welcome-lead">
-            Загрузите PDF-выписку из банка. Покажем доходы, расходы по категориям и что можно поправить — с расчётом, который можно проверить на калькуляторе.
-          </p>
-        </div>
-        <FileUpload onUpload={onUpload} uploading={uploading} />
+    <div className="welcome">
+      <div className="welcome-text">
+        <h1 ref={headingRef} tabIndex={-1}>Куда ушли деньги за месяц</h1>
+        <p className="welcome-lead">
+          Загрузите PDF-выписку из банка. Разложим траты по категориям и по дням, посчитаем, на чём можно сэкономить. Рядом с каждым советом покажем формулу с вашими числами.
+        </p>
+        <FileUpload onUpload={onUpload} uploading={uploading} uploadError={uploadError} />
       </div>
-      <ul className="facts">
-        <li><b>Файл не хранится</b>PDF читается в памяти и сразу удаляется, остаются только операции.</li>
-        <li><b>Проверяемые советы</b>Каждая рекомендация считается по формуле, которую видно под советом.</li>
-        <li><b>Ставки ЦБ</b>Ключевая ставка и инфляция берутся с сайта Банка России.</li>
-      </ul>
-    </>
+      <div className="welcome-chart">
+        <Donut items={EXAMPLE} active={active} onHover={setHovered} onSelect={(name) => setPicked((value) => (value === name ? undefined : name))}>
+          <span className="donut-label">{shown ? shown.category : 'Пример за октябрь'}</span>
+          <strong>{formatRoundMoney(shown ? shown.amount : EXAMPLE_TOTAL)}</strong>
+          <span className="donut-note">{shown ? `${formatShare((shown.amount / EXAMPLE_TOTAL) * 100)} расходов` : 'потрачено'}</span>
+        </Donut>
+      </div>
+    </div>
   )
 }
 
 export default function Home() {
   const [statements, setStatements] = useState<Statement[]>([])
-  const [selectedStatementId, setSelectedStatementId] = useState('')
-  const [analysisStatementIds, setAnalysisStatementIds] = useState<string[] | null>(null)
+  const [session, setSession] = useState(loadSession)
+  const { selectedId: selectedStatementId, analysisIds: analysisStatementIds, banks } = session
   const [dashboardData, setDashboardData] = useState<AnalyticsResponse | null>(null)
   const [overviewLoaded, setOverviewLoaded] = useState(false)
   const [overviewError, setOverviewError] = useState('')
@@ -57,6 +88,8 @@ export default function Home() {
   const [allTransactionsCount, setAllTransactionsCount] = useState(0)
   const [categories, setCategories] = useState<string[]>([])
   const [page, setPage] = useState(1)
+  const [transactionsLoading, setTransactionsLoading] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
@@ -65,18 +98,36 @@ export default function Home() {
   const [dataVersion, setDataVersion] = useState(0)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
-  const [lastUpload, setLastUpload] = useState<LastUpload | null>(null)
   const [showUploader, setShowUploader] = useState(false)
   const [showHome, setShowHome] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const confirmDelete = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  /** Файл разобран, но отчёт ещё не пришёл: карточка загрузки остаётся на экране до самого отчёта. */
+  const awaitingReport = useRef(false)
+  const [openedReports, setOpenedReports] = useState(0)
   const [message, setMessage] = useState('')
 
   const statementId = selectedStatementId || undefined
   const statementIds = !statementId && analysisStatementIds?.length ? analysisStatementIds : undefined
   const hasFilters = Boolean(search || category)
 
+  useEffect(() => saveSession(session), [session])
+
+  // Без этого файл, брошенный на страницу, браузер откроет вместо сайта.
+  useEffect(() => {
+    const keepPage = (event: DragEvent) => { if (hasFiles(event)) event.preventDefault() }
+    window.addEventListener('dragover', keepPage)
+    window.addEventListener('drop', keepPage)
+    return () => {
+      window.removeEventListener('dragover', keepPage)
+      window.removeEventListener('drop', keepPage)
+    }
+  }, [])
+
   useEffect(() => {
     const controller = new AbortController()
+    let isStale = false
 
     async function loadOverview() {
       setOverviewError('')
@@ -89,12 +140,35 @@ export default function Home() {
           apiClient.list_statements(controller.signal),
         ])
         if (controller.signal.aborted) return
+        // Сохранённых выписок на сервере может уже не быть: тогда показывается то, что есть.
+        const known = new Set(statementData.statements.map((statement) => statement.id))
+        isStale = [statementId, ...(analysisStatementIds ?? [])].some((id) => id && !known.has(id))
+        if (isStale) {
+          setSession(EMPTY_SESSION)
+          return
+        }
+        // Что было открыто, неизвестно: показываем последнюю выписку, а не сумму всех прошлых загрузок.
+        if (analysisStatementIds === null && statementData.statements.length > 1) {
+          isStale = true
+          const latest = statementData.statements.reduce((a, b) => (b.uploaded_at > a.uploaded_at ? b : a)).id
+          setSession((value) => ({ ...value, selectedId: latest, analysisIds: [latest] }))
+          return
+        }
         setDashboardData(analytics)
         setStatements(statementData.statements)
       } catch (reason) {
         if (!isAbort(reason) && !controller.signal.aborted) setOverviewError(errorText(reason, 'Не удалось загрузить данные'))
       } finally {
-        if (!controller.signal.aborted) setOverviewLoaded(true)
+        if (!controller.signal.aborted && !isStale) {
+          setOverviewLoaded(true)
+          if (awaitingReport.current) {
+            awaitingReport.current = false
+            setUploading(false)
+            setShowUploader(false)
+            setShowHome(false)
+            setOpenedReports((value) => value + 1)
+          }
+        }
       }
     }
 
@@ -102,19 +176,29 @@ export default function Home() {
     return () => controller.abort()
   }, [statementId, statementIds, dataVersion])
 
+  // Новый отчёт открывается с начала, и скринридер читает его заголовок.
   useEffect(() => {
+    if (openedReports === 0) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    heading.current?.focus({ preventScroll: true })
+  }, [openedReports])
+
+  useEffect(() => {
+    const next = searchInput.trim()
+    if (next === search) return
     const timer = window.setTimeout(() => {
-      setSearch(searchInput.trim())
+      setSearch(next)
       setPage(1)
     }, SEARCH_DELAY_MS)
     return () => window.clearTimeout(timer)
-  }, [searchInput])
+  }, [searchInput, search])
 
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadTransactions() {
       setTransactionsError('')
+      setTransactionsLoading(true)
       try {
         const result = await apiClient.list_transactions(
           {
@@ -128,26 +212,28 @@ export default function Home() {
           controller.signal,
         )
         if (controller.signal.aborted) return
-        setTransactions(result.transactions)
+        setTransactions((loaded) => (page === 1 ? result.transactions : [...loaded.slice(0, (page - 1) * PAGE_SIZE), ...result.transactions]))
         setTotalTransactions(result.total)
         setCategories(result.categories)
         if (!search && !category) setAllTransactionsCount(result.total)
       } catch (reason) {
         if (!isAbort(reason) && !controller.signal.aborted) setTransactionsError(errorText(reason, 'Не удалось загрузить операции'))
+      } finally {
+        if (!controller.signal.aborted) setTransactionsLoading(false)
       }
     }
 
     loadTransactions()
     return () => controller.abort()
-  }, [statementId, statementIds, page, search, category, dataVersion])
+  }, [statementId, statementIds, page, search, category, dataVersion, attempt])
 
   const dayTotals = useMemo(() => {
     if (hasFilters || !dashboardData) return undefined
     return new Map(dashboardData.daily_history.map((entry) => [entry.date.slice(0, 10), entry.income - entry.expense]))
   }, [dashboardData, hasFilters])
 
-  const selectStatement = (id: string) => {
-    setSelectedStatementId(id)
+  const selectStatement = (id: string, analysisIds = analysisStatementIds) => {
+    setSession((value) => ({ ...value, selectedId: id, analysisIds }))
     setPage(1)
     setCategory('')
     setSearchInput('')
@@ -158,37 +244,47 @@ export default function Home() {
     setUploadError('')
     setMessage('')
     try {
-      const result = await apiClient.upload_statement({ file })
-      setLastUpload({ statementId: result.statement_id, bank: result.bank })
-      setShowUploader(false)
-      setShowHome(false)
+      const fingerprint = await fileFingerprint(file)
+      const currentIds = analysisStatementIds ?? statements.map((statement) => statement.id)
+      let id = fingerprint && session.files[fingerprint]
+      if (id && !statements.some((statement) => statement.id === id)) id = undefined
+      if (id && mode === 'append' && currentIds.includes(id)) throw new Error('Эта выписка уже в отчёте, второй раз её не считаем.')
+      if (!id) {
+        const result = await apiClient.upload_statement({ file })
+        const uploadedId = result.statement_id
+        id = uploadedId
+        setSession((value) => ({
+          ...value,
+          banks: { ...value.banks, [uploadedId]: result.bank },
+          files: fingerprint ? { ...value.files, [fingerprint]: uploadedId } : value.files,
+        }))
+      }
+      awaitingReport.current = true
       if (mode === 'new') {
-        setAnalysisStatementIds([result.statement_id])
-        selectStatement(result.statement_id)
+        selectStatement(id, [id])
       } else {
-        const currentIds = analysisStatementIds ?? statements.map((statement) => statement.id)
-        setAnalysisStatementIds(Array.from(new Set([...currentIds, result.statement_id])))
-        selectStatement('')
+        selectStatement('', Array.from(new Set([...currentIds, id])))
       }
       setDataVersion((value) => value + 1)
     } catch (reason) {
       setUploadError(errorText(reason, 'Не удалось обработать выписку'))
-    } finally {
       setUploading(false)
     }
   }
 
   const deleteData = async () => {
-    if (!window.confirm('Удалить все загруженные вами выписки и операции? Это действие нельзя отменить.')) return
+    confirmDelete.current?.close()
     setDeleting(true)
     setMessage('')
     try {
       const result = await apiClient.delete_session_data()
-      setLastUpload(null)
-      setAnalysisStatementIds(null)
-      selectStatement('')
+      setSession(EMPTY_SESSION)
+      selectStatement('', null)
+      setAllTransactionsCount(0)
+      awaitingReport.current = true
       setDataVersion((value) => value + 1)
-      setMessage(`${result.message}. Удалено выписок: ${result.deleted_statements}.`)
+      const count = result.deleted_statements
+      setMessage(`Удалили ${count} ${pluralize(count, 'выписку', 'выписки', 'выписок')} и все операции`)
     } catch (reason) {
       setOverviewError(errorText(reason, 'Не удалось удалить данные'))
     } finally {
@@ -205,32 +301,41 @@ export default function Home() {
   const analysisCount = analysisStatementIds?.length ?? statements.length
   const combinedName = `${analysisCount} ${pluralize(analysisCount, 'выписка', 'выписки', 'выписок')} вместе`
   const scopeName = selectedStatement?.filename ?? onlyStatement?.filename ?? combinedName
-  const bank = lastUpload && lastUpload.statementId === (selectedStatement ?? onlyStatement)?.id ? lastUpload.bank : ''
+  const bank = banks[(selectedStatement ?? onlyStatement)?.id ?? '']
   const history = dashboardData?.daily_history ?? []
   const period = history.length ? formatPeriod(history[0].date, history[history.length - 1].date) : ''
   const operationsText = `${allTransactionsCount} ${pluralize(allTransactionsCount, 'операция', 'операции', 'операций')}`
-  const meta = [bank, scopeName, period, operationsText].filter(Boolean).join(' · ')
+
+  const selectCategory = (name: string | undefined) => {
+    setCategory(name ?? '')
+    setPage(1)
+  }
+
+  const resetFilters = () => {
+    selectCategory(undefined)
+    setSearchInput('')
+    setSearch('')
+    document.getElementById('transactions-title')?.focus({ preventScroll: true })
+  }
 
   return (
     <>
       <header className="page topbar">
-        <div className="wordmark">Баффет 2.0 <span>/ разбор выписки</span></div>
+        {hasData
+          ? <button type="button" className="wordmark" onClick={() => { setShowHome(true); setShowUploader(false); setUploadError('') }}><Logo />Баффет 2.0</button>
+          : <div className="wordmark"><Logo />Баффет 2.0</div>}
         {hasData && (
           <div className="topbar-actions">
             <button
               type="button"
-              className="link-button"
+              className="button quiet"
               onClick={() => { setShowHome((value) => !value); setShowUploader(false); setUploadError('') }}
             >
-              {showHome ? 'Вернуться к анализу' : 'На главную'}
+              {showHome ? 'К отчёту' : 'На главную'}
             </button>
-            {!showHome && (
-              <button type="button" className="link-button" onClick={() => setShowUploader((value) => !value)} aria-expanded={showUploader}>
-                {showUploader ? 'Скрыть загрузку' : 'Загрузить выписку'}
-              </button>
-            )}
-            <button type="button" className="link-button danger" onClick={deleteData} disabled={deleting}>
-              {deleting ? 'Удаляем…' : 'Удалить данные'}
+            <button type="button" className="button quiet trash" onClick={() => confirmDelete.current?.showModal()} disabled={deleting}>
+              <Trash2 size={18} aria-hidden="true" />
+              <span className="wide-only">{deleting ? 'Удаляем…' : 'Удалить данные'}</span>
             </button>
           </div>
         )}
@@ -238,7 +343,6 @@ export default function Home() {
 
       <main className="page">
         {message && <p role="status" className="notice">{message}</p>}
-        {uploadError && <p role="alert" className="notice error">{uploadError}</p>}
         {overviewError && (
           <p role="alert" className="notice error">
             {overviewError}{' '}
@@ -248,38 +352,47 @@ export default function Home() {
 
         {!overviewLoaded && <p className="loading-line" role="status">Загружаем…</p>}
 
-        {overviewLoaded && (showHome || !hasData) && !overviewError && <Welcome onUpload={(file) => uploadStatement(file, 'new')} uploading={uploading} />}
+        {overviewLoaded && (showHome || !hasData) && !overviewError && <Welcome onUpload={(file) => uploadStatement(file, 'new')} uploading={uploading} uploadError={uploadError} headingRef={heading} />}
 
         {hasData && !showHome && (
           <>
-            {showUploader && (
-              <div className="uploader-strip">
-                <FileUpload onUpload={(file) => uploadStatement(file, 'append')} uploading={uploading} />
+            <div className="report-head">
+              <div>
+                <h1 ref={heading} tabIndex={-1}>{period || scopeName}</h1>
+                <p className={`muted report-meta ${bank ? 'known-bank' : ''}`}>
+                  {bank && <span>{bank},</span>}
+                  {period && <span className="report-file" title={scopeName}>{scopeName},</span>}
+                  <span>{operationsText}</span>
+                </p>
               </div>
-            )}
-
-            {analysisStatements.length > 1 && (
-              <div className="uploader-strip">
-                <select
-                  aria-label="Выписка для анализа"
-                  className="field"
-                  value={selectedStatementId}
-                  onChange={(event) => selectStatement(event.target.value)}
-                >
-                  <option value="">Все выписки вместе</option>
-                  {analysisStatements.map((statement) => <option key={statement.id} value={statement.id}>{statement.filename}</option>)}
-                </select>
+              <div className="report-actions">
+                {analysisStatements.length > 1 && (
+                  <select
+                    aria-label="Выписка для анализа"
+                    className="field"
+                    value={selectedStatementId}
+                    onChange={(event) => selectStatement(event.target.value)}
+                  >
+                    <option value="">Все выписки вместе</option>
+                    {analysisStatements.map((statement) => <option key={statement.id} value={statement.id}>{[banks[statement.id], statement.filename].filter(Boolean).join(', ')}</option>)}
+                  </select>
+                )}
+                <button type="button" className="button light" disabled={uploading} onClick={() => { setShowUploader((value) => !value); setUploadError('') }} aria-expanded={showUploader}>
+                  {showUploader ? 'Скрыть загрузку' : <><Plus size={18} aria-hidden="true" />Добавить выписку</>}
+                </button>
               </div>
-            )}
+            </div>
 
-            {dashboardData && <Dashboard data={dashboardData} meta={meta} onAddStatement={() => setShowUploader(true)} />}
+            {showUploader && <FileUpload onUpload={(file) => uploadStatement(file, 'append')} uploading={uploading} uploadError={uploadError} append />}
+
+            {dashboardData && <Dashboard data={dashboardData} selected={category || undefined} onSelect={selectCategory} />}
 
             <FinancialAdvisor statementId={statementId} statementIds={statementIds} hasTransactions={allTransactionsCount > 0} dataVersion={dataVersion} />
 
-            <section className="section" aria-labelledby="transactions-title">
-              <div className="section-title">
-                <h2 id="transactions-title">Все операции</h2>
-                <p>{hasFilters ? `найдено ${totalTransactions} из ${allTransactionsCount}` : operationsText}</p>
+            <section className="panel" aria-labelledby="transactions-title">
+              <div className="panel-head">
+                <h2 id="transactions-title" tabIndex={-1}>Операции</h2>
+                <p className="muted">{hasFilters ? `Найдено ${totalTransactions} из ${allTransactionsCount}` : operationsText}</p>
               </div>
               <div className="ops-tools">
                 <input
@@ -294,23 +407,41 @@ export default function Home() {
                   aria-label="Категория"
                   className="field"
                   value={category}
-                  onChange={(event) => { setCategory(event.target.value); setPage(1) }}
+                  onChange={(event) => selectCategory(event.target.value || undefined)}
                 >
                   <option value="">Все категории</option>
                   {categories.map((name) => <option key={name} value={name}>{name}</option>)}
                 </select>
               </div>
-              {transactionsError
-                ? <p role="alert" className="notice error">{transactionsError}</p>
-                : <TransactionTable transactions={transactions} total={totalTransactions} page={page} pageSize={PAGE_SIZE} onPageChange={setPage} dayTotals={dayTotals} />}
+              {transactionsError && <p role="alert" className="notice error">{transactionsError}</p>}
+              {(!transactionsError || page > 1) && (
+                <TransactionTable
+                  transactions={transactions}
+                  total={totalTransactions}
+                  pageSize={PAGE_SIZE}
+                  busy={transactionsLoading}
+                  onShowMore={() => (transactionsError ? setAttempt((value) => value + 1) : setPage((value) => value + 1))}
+                  onReset={hasFilters ? resetFilters : undefined}
+                  dayTotals={dayTotals}
+                />
+              )}
             </section>
           </>
         )}
       </main>
 
+      <dialog ref={confirmDelete} className="confirm" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">Удалить все данные?</h2>
+        <p className="muted">Сотрём загруженные выписки и операции. Вернуть их не получится, но можно загрузить файлы заново.</p>
+        <div>
+          <button type="button" className="button soft" onClick={() => confirmDelete.current?.close()}>Отмена</button>
+          <button type="button" className="button danger" onClick={deleteData}>Удалить</button>
+        </div>
+      </dialog>
+
       <footer className="page footer">
-        <span>Баффет 2.0 — учебный проект Университетского лицея № 1523</span>
-        <span>Советы — ориентир, а не индивидуальная инвестиционная рекомендация</span>
+        <span>Учебный проект Университетского лицея № 1523</span>
+        <span>Советы показывают ориентир и не заменяют консультацию специалиста</span>
       </footer>
     </>
   )

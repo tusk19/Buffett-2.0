@@ -36,7 +36,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     return data as T
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error('Нет соединения с сервером. Проверьте, запущен ли backend.')
+      throw new Error('Нет соединения. Проверьте интернет и попробуйте ещё раз.')
     }
     throw error
   }

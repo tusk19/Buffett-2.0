@@ -50,5 +50,5 @@ test('API client shows server message without exposing a stack trace', async () 
 test('API client explains a network failure in Russian', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
-  await expect(apiClient.get_dashboard_data()).rejects.toThrow('Нет соединения с сервером')
+  await expect(apiClient.get_dashboard_data()).rejects.toThrow('Нет соединения')
 })

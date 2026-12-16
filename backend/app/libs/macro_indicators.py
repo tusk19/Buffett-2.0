@@ -8,8 +8,22 @@ import httpx
 KEY_RATE_URL = "https://www.cbr.ru/hd_base/KeyRate/"
 INFLATION_URL = "https://www.cbr.ru/hd_base/infl/"
 CACHE_SECONDS = 6 * 60 * 60
+# После сбоя сайт ЦБ не трогаем: частые повторы его защита принимает за атаку и блокирует сервис надолго.
+RETRY_SECONDS = 15 * 60
 
-_cache: dict[str, Any] = {"value": None, "fetched_at": 0.0}
+# Показываются с пометкой, если сервис только запустился, а сайт ЦБ недоступен. Даты видны рядом со значениями.
+LAST_KNOWN: dict[str, Any] | None = {
+    "key_rate": 14.0,
+    "key_rate_date": "16.12.2026",
+    "inflation": 6.87,
+    "inflation_period": "10.2026",
+    "inflation_target": 4.0,
+    "source": "Банк России",
+    "source_urls": [KEY_RATE_URL, INFLATION_URL],
+    "is_stale": True,
+}
+
+_cache: dict[str, Any] = {"value": None, "fetched_at": 0.0, "failed_at": None}
 
 
 def fetch_html(url: str) -> str:
@@ -73,20 +87,31 @@ def fetch_macro_indicators() -> dict[str, Any]:
 def clear_cache() -> None:
     _cache["value"] = None
     _cache["fetched_at"] = 0.0
+    _cache["failed_at"] = None
+
+
+def last_known() -> dict[str, Any]:
+    value = _cache["value"] or LAST_KNOWN
+    if value is None:
+        raise ConnectionError("Сайт Банка России недоступен")
+    return {**value, "is_stale": True}
 
 
 def get_macro_indicators() -> dict[str, Any]:
     cached = _cache["value"]
     if cached and time.monotonic() - _cache["fetched_at"] < CACHE_SECONDS:
         return cached
+    failed_at = _cache["failed_at"]
+    if failed_at is not None and time.monotonic() - failed_at < RETRY_SECONDS:
+        return last_known()
     try:
         fresh = fetch_macro_indicators()
     except Exception:
-        if cached:
-            return {**cached, "is_stale": True}
-        raise
+        _cache["failed_at"] = time.monotonic()
+        return last_known()
     _cache["value"] = fresh
     _cache["fetched_at"] = time.monotonic()
+    _cache["failed_at"] = None
     return fresh
 
 
