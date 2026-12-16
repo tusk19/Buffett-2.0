@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { apiClient } from '../apiclient/apiClient'
 import type { InsightsResponse, Tip } from '../apiclient/data-contracts'
+import { categoryInText } from '../lib/categories'
+import { CategoryIcon } from './CategoryIcon'
 import { MacroIndicators } from './MacroIndicators'
 
 interface Props {
@@ -10,21 +13,28 @@ interface Props {
   dataVersion: number
 }
 
-function TipRow({ tip }: { tip: Tip }) {
-  const isNegative = tip.figure.startsWith('−')
+/** На телефоне расчёт свёрнут у всех советов, кроме первого: так список помещается в два экрана. */
+function TipRow({ tip, isFirst }: { tip: Tip; isFirst: boolean }) {
+  const [open, setOpen] = useState(isFirst)
+  const calcId = useId()
+  const isLoss = tip.kind === 'deficit' || tip.kind === 'inflation'
+  const category = categoryInText(tip.title)
   return (
     <article className="tip">
-      <div className={`tip-figure ${isNegative ? 'negative' : ''}`}>
-        {tip.figure}
+      <div className="tip-figure">
+        <p className={isLoss ? 'negative' : ''}>{tip.figure}</p>
         <small>{tip.figure_label}</small>
       </div>
-      <div>
-        <h3>{tip.title}</h3>
+      <div className="tip-text">
+        <h3>{category && <CategoryIcon category={category} />}{tip.title}</h3>
         <p>{tip.text}</p>
-        <div className="calc" aria-label="Как посчитано">
-          <p>{tip.formula}</p>
-          <p>{tip.calculation}</p>
-        </div>
+      </div>
+      <button type="button" className="calc-toggle" aria-expanded={open} aria-controls={calcId} onClick={() => setOpen((value) => !value)}>
+        Как посчитали<ChevronDown size={18} aria-hidden="true" />
+      </button>
+      <div id={calcId} className={`calc ${open ? 'open' : ''}`} role="group" aria-label="Как посчитано">
+        <p>{tip.formula}</p>
+        <p>{tip.calculation}</p>
       </div>
     </article>
   )
@@ -37,9 +47,11 @@ export function FinancialAdvisor({ statementId, statementIds, hasTransactions, d
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    setInsights(null)
     setError('')
-    if (!hasTransactions) return
+    if (!hasTransactions) {
+      setInsights(null)
+      return
+    }
 
     const controller = new AbortController()
     setLoading(true)
@@ -52,6 +64,7 @@ export function FinancialAdvisor({ statementId, statementIds, hasTransactions, d
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return
+        setInsights(null)
         setError(reason instanceof Error ? reason.message : 'Не удалось посчитать советы')
       })
       .finally(() => {
@@ -61,13 +74,14 @@ export function FinancialAdvisor({ statementId, statementIds, hasTransactions, d
   }, [statementId, statementIds, hasTransactions, dataVersion, attempt])
 
   return (
-    <section className="section" aria-labelledby="advisor-title">
-      <div className="section-title">
-        <h2 id="advisor-title">Что поправить</h2>
-        <p>формула и расчёт под каждым советом</p>
+    <section className="panel" aria-labelledby="advisor-title">
+      <div className="panel-head">
+        <h2 id="advisor-title">Советы</h2>
+        <p className="muted desktop-only">У каждого совета есть формула и расчёт</p>
       </div>
 
-      {loading && <p className="loading-line" role="status">Считаем советы…</p>}
+      {loading && <p className="sr-only" role="status">Считаем советы…</p>}
+      {loading && !insights && <div className="tips-loading" aria-hidden="true"><i /><i /><i /></div>}
       {error && (
         <p role="alert" className="notice error">
           {error}{' '}
@@ -75,8 +89,8 @@ export function FinancialAdvisor({ statementId, statementIds, hasTransactions, d
         </p>
       )}
       {insights && (
-        <div className="tips" aria-label="Советы">
-          {insights.tips.map((tip) => <TipRow key={tip.kind + tip.title} tip={tip} />)}
+        <div className="tips" role="group" aria-label="Список советов" aria-busy={loading}>
+          {insights.tips.map((tip, index) => <TipRow key={tip.kind + tip.title} tip={tip} isFirst={index === 0} />)}
         </div>
       )}
       <MacroIndicators />

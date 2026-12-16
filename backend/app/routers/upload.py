@@ -30,9 +30,9 @@ async def upload_statement(
 
     content = await file.read(10 * 1024 * 1024 + 1)
     if len(content) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Размер файла не должен превышать 10 МБ")
+        raise HTTPException(status_code=413, detail="Файл больше 10 МБ. Скачайте выписку за меньший период.")
     if not content.startswith(b"%PDF"):
-        raise HTTPException(status_code=400, detail="Файл не является PDF-документом")
+        raise HTTPException(status_code=400, detail="Это не PDF. Скачайте выписку из банка ещё раз.")
 
     parser = StatementParser()
     try:

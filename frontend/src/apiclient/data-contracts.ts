@@ -20,6 +20,12 @@ export interface DailyHistoryEntry {
   expense: number
 }
 
+export interface DailyCategoryEntry {
+  date: string
+  category: string
+  amount: number
+}
+
 export interface AnalyticsResponse {
   total_income: number
   total_expenses: number
@@ -27,6 +33,7 @@ export interface AnalyticsResponse {
   savings_rate: number
   category_breakdown: CategoryBreakdown[]
   daily_history: DailyHistoryEntry[]
+  daily_categories?: DailyCategoryEntry[]
   internal_transfers_out?: number
   internal_transfers_in?: number
 }

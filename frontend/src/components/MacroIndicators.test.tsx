@@ -45,7 +45,7 @@ test('shows a retry action when official indicators are unavailable', async () =
     .mockResolvedValueOnce(indicators)
   render(<MacroIndicators />)
 
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Показатели временно недоступны'))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Сайт Банка России не отвечает'))
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
   expect(await screen.findByText('14%')).toBeInTheDocument()
 })

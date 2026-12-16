@@ -60,3 +60,11 @@ def test_transactions_can_be_searched_and_filtered(client, sber_pdf):
 
     nothing = client.get("/api/transactions", params={"search": "нет-такой-операции"}).json()
     assert nothing["total"] == 0
+
+
+def test_search_finds_names_typed_with_yo(client, sber_pdf):
+    client.post("/api/upload-statement", files={"file": ("sber.pdf", sber_pdf, "application/pdf")})
+
+    plain = client.get("/api/transactions", params={"search": "счета"}).json()["total"]
+    with_yo = client.get("/api/transactions", params={"search": "Счёта"}).json()["total"]
+    assert plain == with_yo == 1

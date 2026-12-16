@@ -1,12 +1,16 @@
 import type { Transaction } from '../apiclient/data-contracts'
-import { formatDayHeading, formatSignedMoney } from '../lib/format'
+import { formatDayHeading, formatSignedMoney, readableName } from '../lib/format'
+import { CategoryIcon } from './CategoryIcon'
 
 interface Props {
   transactions: Transaction[]
   total: number
-  page: number
   pageSize: number
-  onPageChange: (page: number) => void
+  /** Порция загружается: повторный клик пропустил бы операции. */
+  busy?: boolean
+  onShowMore: () => void
+  /** Есть поиск или категория: из пустого списка можно вернуться ко всем операциям. */
+  onReset?: () => void
   dayTotals?: Map<string, number>
 }
 
@@ -29,13 +33,17 @@ function groupByDay(transactions: Transaction[]): DayGroup[] {
   return groups
 }
 
-export function TransactionTable({ transactions, total, page, pageSize, onPageChange, dayTotals }: Props) {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
-  const start = total ? (page - 1) * pageSize + 1 : 0
-  const end = Math.min(page * pageSize, total)
+export function TransactionTable({ transactions, total, pageSize, busy, onShowMore, onReset, dayTotals }: Props) {
+  const left = total - transactions.length
 
   if (!transactions.length) {
-    return <p className="empty-text">Операций не найдено.</p>
+    if (!onReset) return <p className="empty-text">{busy ? 'Загружаем операции…' : 'Операций нет.'}</p>
+    return (
+      <div className="ops-empty">
+        <p>Ничего не нашли</p>
+        <button type="button" className="button soft" onClick={onReset}>Показать все операции</button>
+      </div>
+    )
   }
 
   return (
@@ -46,31 +54,28 @@ export function TransactionTable({ transactions, total, page, pageSize, onPageCh
           <div key={day} role="group" aria-label={formatDayHeading(day)}>
             <div className="ops-day">
               <span>{formatDayHeading(day)}</span>
-              {dayTotal !== undefined && <span className="ops-day-total">{formatSignedMoney(dayTotal)}</span>}
+              {dayTotal !== undefined && <span className="ops-day-total num">{formatSignedMoney(dayTotal)}</span>}
             </div>
             {items.map((transaction) => (
               <div key={transaction.id} className="op">
-                <span className="op-time num">{transaction.transaction_date.slice(11, 16)}</span>
-                <span className="op-description">{transaction.description || 'Описание не указано банком'}</span>
+                <CategoryIcon category={transaction.category} />
+                <span className="op-description" title={transaction.description || undefined}>{transaction.description ? readableName(transaction.description) : 'Описание не указано банком'}</span>
                 <span className="op-category">{transaction.category || 'Без категории'}</span>
                 <span className={`op-amount num ${transaction.amount > 0 ? 'plus' : ''}`}>
                   <span className="sr-only">Сумма: </span>{formatSignedMoney(transaction.amount)}
                 </span>
+                <span className="op-time num">{transaction.transaction_date.slice(11, 16)}</span>
               </div>
             ))}
           </div>
         )
       })}
 
-      {totalPages > 1 && (
-        <nav aria-label="Страницы операций" className="pager">
-          <span>{start}–{end} из {total}</span>
-          <span className="pager-buttons">
-            <button type="button" className="link-button" onClick={() => onPageChange(page - 1)} disabled={page <= 1}>← Назад</button>
-            <span className="num muted">{page} / {totalPages}</span>
-            <button type="button" className="link-button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages}>Вперёд →</button>
-          </span>
-        </nav>
+      {left > 0 && (
+        <div className="pager">
+          <button type="button" className="button soft" disabled={busy} onClick={onShowMore}>Показать ещё {Math.min(pageSize, left)}</button>
+          <span>{transactions.length} из {total}</span>
+        </div>
       )}
     </div>
   )

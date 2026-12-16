@@ -23,7 +23,7 @@ const insights = {
     text: 'Инфляция съест часть остатка',
     formula: 'Реальная доходность = (1 + ставка) / (1 + инфляция) − 1',
     calculation: '(1 + 14,00%) / (1 + 6,35%) − 1 = 7,19%',
-    figure: '−30 ₽',
+    figure: '30 ₽',
     figure_label: 'съест инфляция за год',
   }],
   metrics: { income: 1000, expenses: 500, balance: 500, savings_rate: 50 },
@@ -46,8 +46,8 @@ test('tips load automatically and show the key figure and calculation', async ()
   expect(screen.getByText('дохода осталось')).toBeInTheDocument()
   expect(screen.getByText('(1 000 ₽ − 500 ₽) / 1 000 ₽ × 100% = 50,0%')).toBeInTheDocument()
   expect(screen.getByText(/Норма сбережений = \(Доходы/)).toBeInTheDocument()
-  expect(screen.getByText('−30 ₽')).toHaveClass('negative')
-  expect(screen.getByText(/формула и расчёт под каждым советом/)).toBeInTheDocument()
+  expect(screen.getByText('30 ₽')).toHaveClass('negative')
+  expect(screen.getByText(/У каждого совета есть формула и расчёт/)).toBeInTheDocument()
 })
 
 

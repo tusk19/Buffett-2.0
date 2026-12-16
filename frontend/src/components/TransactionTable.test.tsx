@@ -23,39 +23,41 @@ const transactions: Transaction[] = [
 
 
 test('operations are grouped by day with signed amounts', () => {
-  render(<TransactionTable transactions={transactions} total={3} page={1} pageSize={25} onPageChange={() => {}} />)
+  render(<TransactionTable transactions={transactions} total={3} pageSize={25} onShowMore={() => {}} />)
 
   const groups = screen.getAllByRole('group')
   expect(groups).toHaveLength(2)
-  expect(groups[0]).toHaveAccessibleName('пятница, 30 октября')
+  expect(groups[0]).toHaveAccessibleName('Пятница, 30 октября')
   expect(within(groups[0]).getByText('Операция 1')).toBeInTheDocument()
   expect(within(groups[0]).getByText('17:30')).toBeInTheDocument()
   expect(within(groups[1]).getByText(/\+32\s000,00\s₽/)).toHaveClass('plus')
-  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Показать ещё/ })).not.toBeInTheDocument()
 })
 
 
 test('day totals come from the whole statement when provided', () => {
   const dayTotals = new Map([['2026-10-30', -2731.97], ['2026-10-20', 31661.75]])
-  render(<TransactionTable transactions={transactions} total={3} page={1} pageSize={25} onPageChange={() => {}} dayTotals={dayTotals} />)
+  render(<TransactionTable transactions={transactions} total={3} pageSize={25} onShowMore={() => {}} dayTotals={dayTotals} />)
 
   expect(screen.getByText(/−2\s731,97\s₽/)).toBeInTheDocument()
   expect(screen.getByText(/\+31\s661,75\s₽/)).toBeInTheDocument()
 })
 
 
-test('server pagination moves between pages', () => {
-  const onPageChange = vi.fn()
-  render(<TransactionTable transactions={transactions} total={120} page={1} pageSize={25} onPageChange={onPageChange} />)
+test('more operations are requested until all are shown', () => {
+  const onShowMore = vi.fn()
+  const { rerender } = render(<TransactionTable transactions={transactions} total={120} pageSize={25} onShowMore={onShowMore} />)
 
-  expect(screen.getByText('1–25 из 120')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '← Назад' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Вперёд →' }))
-  expect(onPageChange).toHaveBeenCalledWith(2)
+  expect(screen.getByText(`${transactions.length} из 120`)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Показать ещё 25' }))
+  expect(onShowMore).toHaveBeenCalledOnce()
+
+  rerender(<TransactionTable transactions={transactions} total={transactions.length} pageSize={25} onShowMore={onShowMore} />)
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
 
 test('transaction list explains the empty result', () => {
-  render(<TransactionTable transactions={[]} total={0} page={1} pageSize={25} onPageChange={() => {}} />)
-  expect(screen.getByText('Операций не найдено.')).toBeInTheDocument()
+  render(<TransactionTable transactions={[]} total={0} pageSize={25} onShowMore={() => {}} />)
+  expect(screen.getByText('Операций нет.')).toBeInTheDocument()
 })

@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { formatFileSize, formatMoney, formatPeriod, formatSignedMoney, pluralize, splitKopecks, validateStatementFile } from './format'
+import { formatFileSize, formatMoney, formatPeriod, formatSignedMoney, pluralize, readableName, splitKopecks, validateStatementFile } from './format'
 
 
 test('formats statement period in Russian', () => {
-  expect(formatPeriod('2026-10-02', '2026-10-30')).toBe('2–30 октября 2026')
-  expect(formatPeriod('2026-09-28', '2026-10-30')).toBe('28 сентября – 30 октября 2026')
-  expect(formatPeriod('2025-12-30', '2026-01-02')).toBe('30 декабря 2025 – 2 января 2026')
-  expect(formatPeriod('2026-10-05', '2026-10-05')).toBe('5 октября 2026')
+  expect(formatPeriod('2026-10-02', '2026-10-30')).toBe('2–30\u00a0октября 2026')
+  expect(formatPeriod('2026-09-28', '2026-10-30')).toBe('28\u00a0сентября – 30\u00a0октября 2026')
+  expect(formatPeriod('2025-12-30', '2026-01-02')).toBe('30\u00a0декабря 2025 – 2\u00a0января 2026')
+  expect(formatPeriod('2026-10-05', '2026-10-05')).toBe('5\u00a0октября 2026')
 })
 
 
@@ -45,4 +45,14 @@ test('validates PDF type and ten megabyte limit', () => {
 
 test('formats file size in Russian units', () => {
   expect(formatFileSize(10 * 1024 * 1024)).toBe('10,0 МБ')
+})
+
+
+test('bank capitals become readable names', () => {
+  expect(readableName('ПЯТЕРОЧКА 4512 Москва')).toBe('Пятерочка 4512 Москва')
+  expect(readableName('ВКУСНО И ТОЧКА')).toBe('Вкусно и Точка')
+  expect(readableName('OZON.RU')).toBe('Ozon.ru')
+  expect(readableName('ЯНДЕКС GO')).toBe('Яндекс GO')
+  expect(readableName('Перевод от Ивана С.')).toBe('Перевод от Ивана С.')
+  expect(readableName('Аванс по ЗП ООО Ромашка')).toBe('Аванс по ЗП ООО Ромашка')
 })

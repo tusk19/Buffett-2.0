@@ -8,6 +8,11 @@ from app.session import get_session_id
 
 router = APIRouter()
 
+
+def searchable(text: str | None) -> str:
+    """Банки пишут «ПЯТЕРОЧКА», люди ищут «пятёрочка»."""
+    return (text or "").strip().casefold().replace("ё", "е")
+
 class Transaction(BaseModel):
     id: UUID
     statement_id: UUID
@@ -53,10 +58,10 @@ async def list_transactions(
         all_transactions = get_all_transactions(session_id)
 
     categories = sorted({txn["category"] for txn in all_transactions if txn.get("category")})
-    search_text = search.strip().casefold()
+    search_text = searchable(search)
     matching = [
         txn for txn in all_transactions
-        if (not search_text or search_text in (txn.get("description") or "").casefold())
+        if (not search_text or search_text in searchable(txn.get("description")))
         and (not category or txn.get("category") == category)
     ]
 
