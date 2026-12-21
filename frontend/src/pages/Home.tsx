@@ -112,7 +112,33 @@ export default function Home() {
   const statementIds = !statementId && analysisStatementIds?.length ? analysisStatementIds : undefined
   const hasFilters = Boolean(search || category)
 
+  const navigate = (view: 'home' | 'report') => {
+    if (window.history.state?.buffettView !== view) {
+      window.history.pushState({ ...window.history.state, buffettView: view }, '')
+    }
+    setShowHome(view === 'home')
+    setShowUploader(false)
+    setUploadError('')
+  }
+
   useEffect(() => saveSession(session), [session])
+
+  useEffect(() => {
+    const followBrowserHistory = (event: PopStateEvent) => {
+      setShowHome(event.state?.buffettView === 'home')
+      setShowUploader(false)
+      setUploadError('')
+    }
+    window.addEventListener('popstate', followBrowserHistory)
+    return () => window.removeEventListener('popstate', followBrowserHistory)
+  }, [])
+
+  // У первого экрана должна быть своя запись в истории: иначе «Назад» сразу покидает сайт.
+  useEffect(() => {
+    if (!overviewLoaded || window.history.state?.buffettView) return
+    const view = showHome || statements.length === 0 ? 'home' : 'report'
+    window.history.replaceState({ ...window.history.state, buffettView: view }, '')
+  }, [overviewLoaded, showHome, statements.length])
 
   // Без этого файл, брошенный на страницу, браузер откроет вместо сайта.
   useEffect(() => {
@@ -163,6 +189,9 @@ export default function Home() {
           setOverviewLoaded(true)
           if (awaitingReport.current) {
             awaitingReport.current = false
+            if (window.history.state?.buffettView === 'home') {
+              window.history.pushState({ ...window.history.state, buffettView: 'report' }, '')
+            }
             setUploading(false)
             setShowUploader(false)
             setShowHome(false)
@@ -322,14 +351,14 @@ export default function Home() {
     <>
       <header className="page topbar">
         {hasData
-          ? <button type="button" className="wordmark" onClick={() => { setShowHome(true); setShowUploader(false); setUploadError('') }}><Logo />Баффет 2.0</button>
+          ? <button type="button" className="wordmark" onClick={() => navigate('home')}><Logo />Баффет 2.0</button>
           : <div className="wordmark"><Logo />Баффет 2.0</div>}
         {hasData && (
           <div className="topbar-actions">
             <button
               type="button"
               className="button quiet"
-              onClick={() => { setShowHome((value) => !value); setShowUploader(false); setUploadError('') }}
+              onClick={() => navigate(showHome ? 'report' : 'home')}
             >
               {showHome ? 'К отчёту' : 'На главную'}
             </button>

@@ -53,6 +53,7 @@ vi.mock('../lib/session', async (importOriginal) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.history.replaceState(null, '', '/')
   vi.mocked(fileFingerprint).mockResolvedValue(undefined)
   vi.mocked(apiClient.list_transactions).mockResolvedValue(operations)
   vi.mocked(apiClient.get_dashboard_data).mockResolvedValue(dashboard)
@@ -167,6 +168,24 @@ test('home button returns to upload screen without deleting statements', async (
   expect(apiClient.delete_session_data).not.toHaveBeenCalled()
 
   fireEvent.click(screen.getByRole('button', { name: 'К отчёту' }))
+  expect(await screen.findByText('Пятерочка')).toBeInTheDocument()
+})
+
+
+test('browser back and forward move between home and report without leaving the app', async () => {
+  render(<Home />)
+  await screen.findByText('Пятерочка')
+
+  fireEvent.click(screen.getByRole('button', { name: 'На главную' }))
+  expect(await screen.findByRole('heading', { name: 'Куда ушли деньги за месяц' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'К отчёту' }))
+  expect(await screen.findByText('Пятерочка')).toBeInTheDocument()
+
+  window.history.back()
+  expect(await screen.findByRole('heading', { name: 'Куда ушли деньги за месяц' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/')
+
+  window.history.forward()
   expect(await screen.findByText('Пятерочка')).toBeInTheDocument()
 })
 
