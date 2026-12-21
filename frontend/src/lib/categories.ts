@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Banknote, Bus, Clapperboard, Coins, GraduationCap, HeartPulse, House, Landmark,
+  ArrowLeftRight, Banknote, Bus, CarFront, Clapperboard, Coins, GraduationCap, HeartPulse, House, Landmark,
   ReceiptRussianRuble, Repeat, ShoppingBasket, ShoppingBag, Smartphone, Utensils,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -27,6 +27,11 @@ const STYLES: Record<string, CategoryStyle> = {
   'Образование': { color: '#25308f', on: WHITE, Icon: GraduationCap },
   'Переводы': { color: '#7a4a14', on: WHITE, Icon: ArrowLeftRight },
   'Комиссии банка': { color: '#4b586c', on: WHITE, Icon: Landmark },
+  'Выдача наличных': { color: '#007f73', on: WHITE, Icon: Banknote },
+  'Одежда и аксессуары': { color: '#ad3f8c', on: WHITE, Icon: ShoppingBag },
+  'Все для дома': { color: '#7255d9', on: WHITE, Icon: House },
+  'Автомобиль': { color: '#4a6572', on: WHITE, Icon: CarFront },
+  'ЖКХ и связь': { color: '#008fc4', on: WHITE, Icon: Smartphone },
   'Прочие операции': { color: '#a3a9b2', on: INK, Icon: ReceiptRussianRuble },
   // Не расходы: в графиках их нет, нейтральный значок нужен только в списке операций.
   'Зарплата': { color: '#e4e6ea', on: INK, Icon: Banknote },
