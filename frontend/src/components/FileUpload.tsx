@@ -109,6 +109,39 @@ export function FileUpload({ onUpload, uploading, uploadError, append }: Props) 
             <button key={file} type="button" className="chip" onClick={() => tryDemo(file)}>{bank}</button>
           ))}
         </div>
+        <details className="statement-help">
+          <summary>Где взять выписку в банке?</summary>
+          <div className="statement-help-body">
+            <p><strong>Нужен PDF со списком операций</strong>, а не справка об остатке или оборотах.</p>
+            <div className="statement-help-grid">
+              <section>
+                <h3>Сбер</h3>
+                <ol>
+                  <li>Откройте карту и <strong>Выписки и справки</strong>.</li>
+                  <li>Выберите «Выписка по счёту дебетовой карты», карту и период.</li>
+                  <li>Нажмите «Сформировать» и скачайте PDF.</li>
+                </ol>
+              </section>
+              <section>
+                <h3>Т-Банк</h3>
+                <ol>
+                  <li>Откройте «Рублёвый счёт» → «Справки из банка».</li>
+                  <li>Выберите <strong>Справка о движении средств</strong> и укажите период.</li>
+                  <li>Дождитесь документа и скачайте PDF.</li>
+                </ol>
+              </section>
+              <section>
+                <h3>ВТБ</h3>
+                <ol>
+                  <li>Откройте карту или счёт и <strong>Справки и выписки</strong>.</li>
+                  <li>Выберите «Выписка по счёту» и нужный период.</li>
+                  <li>Сформируйте документ и сохраните PDF.</li>
+                </ol>
+              </section>
+            </div>
+            <p className="statement-help-note">Названия пунктов могут немного отличаться в разных версиях приложений. На iPhone PDF можно сохранить через «Поделиться» → «Сохранить в Файлы».</p>
+          </div>
+        </details>
         <p className="drop-privacy"><ShieldCheck size={18} aria-hidden="true" />Сам файл не храним, остаются только операции</p>
       </div>
       {!uploading && (error || uploadError) && <p role="alert" className="notice error">{error || uploadError}</p>}

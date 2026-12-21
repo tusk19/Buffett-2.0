@@ -48,6 +48,22 @@ test('demo statement is fetched and uploaded like a real file', async () => {
 })
 
 
+test('statement help explains where to download a transaction PDF in each supported bank', () => {
+  render(<FileUpload onUpload={vi.fn()} uploading={false} />)
+
+  const summary = screen.getByText('Где взять выписку в банке?')
+  const details = summary.closest('details')
+  expect(details).not.toHaveAttribute('open')
+  fireEvent.click(summary)
+  expect(details).toHaveAttribute('open')
+
+  expect(screen.getByText('Выписки и справки')).toBeInTheDocument()
+  expect(screen.getByText('Справка о движении средств')).toBeInTheDocument()
+  expect(screen.getByText('Справки и выписки')).toBeInTheDocument()
+  expect(screen.getByText(/со списком операций/)).toBeInTheDocument()
+})
+
+
 test('file upload accepts one valid PDF', () => {
   const onUpload = vi.fn()
   render(<FileUpload onUpload={onUpload} uploading={false} />)
