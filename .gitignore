@@ -6,6 +6,7 @@
 # Личные финансовые документы
 *.pdf
 !frontend/public/demo/demo-*.pdf
+!frontend/tests/statements/*.pdf
 backend/uploaded_statements/
 uploaded_statements/
 
