@@ -35,8 +35,13 @@ async def frontend_cache_headers(request: Request, call_next):
     return response
 
 
-for router in (upload.router, transactions.router, analytics.router, advisor.router, macro.router):
-    app.include_router(router, prefix="/api")
+app.include_router(macro.router, prefix="/api")
+
+# Выписку разбирает браузер, поэтому принимать её серверу незачем: этих адресов на сайте нет.
+# Серверная версия включается только в тестах, она служит эталоном для разбора в браузере.
+if os.getenv("BUFFETT_SERVER_ANALYSIS", "").lower() == "true":
+    for router in (upload.router, transactions.router, analytics.router, advisor.router):
+        app.include_router(router, prefix="/api")
 
 
 @app.get("/api/health")

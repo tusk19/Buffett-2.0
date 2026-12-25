@@ -7,6 +7,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+os.environ["BUFFETT_SERVER_ANALYSIS"] = "true"
+
 
 @pytest.fixture(autouse=True)
 def offline_central_bank(monkeypatch):

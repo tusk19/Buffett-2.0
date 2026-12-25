@@ -166,7 +166,7 @@ export default function Home() {
           apiClient.list_statements(controller.signal),
         ])
         if (controller.signal.aborted) return
-        // Сохранённых выписок на сервере может уже не быть: тогда показывается то, что есть.
+        // Сохранённых выписок в браузере может уже не быть: тогда показывается то, что есть.
         const known = new Set(statementData.statements.map((statement) => statement.id))
         isStale = [statementId, ...(analysisStatementIds ?? [])].some((id) => id && !known.has(id))
         if (isStale) {
@@ -461,7 +461,7 @@ export default function Home() {
 
       <dialog ref={confirmDelete} className="confirm" aria-labelledby="confirm-title">
         <h2 id="confirm-title">Удалить все данные?</h2>
-        <p className="muted">Сотрём загруженные выписки и операции. Вернуть их не получится, но можно загрузить файлы заново.</p>
+        <p className="muted">Сотрём с этого устройства загруженные выписки и операции. Вернуть их не получится, но можно загрузить файлы заново.</p>
         <div>
           <button type="button" className="button soft" onClick={() => confirmDelete.current?.close()}>Отмена</button>
           <button type="button" className="button danger" onClick={deleteData}>Удалить</button>

@@ -6,7 +6,7 @@ import { validateStatementFile } from '../lib/format'
 interface Props {
   onUpload: (file: File) => void
   uploading: boolean
-  /** Ответ сервера об ошибке: показывается там же, где ошибки самого файла. */
+  /** Ошибка разбора: показывается там же, где ошибки самого файла. */
   uploadError?: string
   /** Выписка добавляется к открытому отчёту. */
   append?: boolean
@@ -142,7 +142,7 @@ export function FileUpload({ onUpload, uploading, uploadError, append }: Props) 
             <p className="statement-help-note">Названия пунктов могут немного отличаться в разных версиях приложений. На iPhone PDF можно сохранить через «Поделиться» → «Сохранить в Файлы».</p>
           </div>
         </details>
-        <p className="drop-privacy"><ShieldCheck size={18} aria-hidden="true" />Сам файл не храним, остаются только операции</p>
+        <p className="drop-privacy"><ShieldCheck size={18} aria-hidden="true" />Выписка остаётся на вашем устройстве: считаем прямо в браузере</p>
       </div>
       {!uploading && (error || uploadError) && <p role="alert" className="notice error">{error || uploadError}</p>}
     </div>
